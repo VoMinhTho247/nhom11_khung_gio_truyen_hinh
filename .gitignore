@@ -221,3 +221,9 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# du lieu va ket qua sinh ra tu ma, khong dua len kho
+data/
+ket_qua/
+.venv/
+__pycache__/
