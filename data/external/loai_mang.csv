@@ -1,23 +1,39 @@
 ten_mang,loai_mang
-ABC,phat_song
-CBS,phat_song
-NBC,phat_song
-FOX,phat_song
-The CW,phat_song
-PBS,phat_song
-HBO,cap
-Showtime,cap
-Starz,cap
-AMC,cap
-FX,cap
-USA Network,cap
-TNT,cap
-TBS,cap
-Syfy,cap
-Comedy Central,cap
-Lifetime,cap
-Bravo,cap
-A&E,cap
-History,cap
-Paramount+ with Showtime,truc_tuyen
-Paramount+,truc_tuyen
+ABC,Broadcast
+CBS,Broadcast
+NBC,Broadcast
+FOX,Broadcast
+The CW,Broadcast
+PBS,Broadcast
+The WB,Broadcast
+UPN,Broadcast
+HBO,Cable
+Cinemax,Cable
+Showtime,Cable
+Paramount+ with Showtime,Cable
+STARZ,Cable
+FX,Cable
+AMC,Cable
+USA Network,Cable
+TNT,Cable
+TBS,Cable
+Syfy,Cable
+Comedy Central,Cable
+Cartoon Network,Cable
+Adult Swim,Cable
+Nickelodeon,Cable
+Disney Channel,Cable
+Disney XD,Cable
+A&E,Cable
+History,Cable
+Lifetime,Cable
+Bravo,Cable
+MTV,Cable
+VH1,Cable
+CMT,Cable
+Freeform,Cable
+BBC America,Cable
+SundanceTV,Cable
+Audience Network,Cable
+El Rey Network,Cable
+NewsNation,Cable

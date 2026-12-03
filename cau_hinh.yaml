@@ -1,6 +1,19 @@
 # Cau hinh cua chuong trinh. Moi gia tri rieng cua bo du lieu (ten tep, nguong, loai tieu de...)
 # phai nam o day, khong viet co dinh trong ma. Duong dan tinh tu thu muc goc cua kho.
 
+# Thong tin ghi vao ket_qua/tom_tat.json (de bai muc 5.4). Hay dien dung thong tin nhom.
+du_an:
+  nhom: "11"
+  thanh_vien: ["MSSV_THANH_VIEN_1", "MSSV_THANH_VIEN_2", "MSSV_THANH_VIEN_3"]
+  cau_hoi: "DAN NGUYEN VAN CAU HOI PHAN TICH DA DUOC DUYET VAO DAY"
+
+# Cac nguon du lieu. "khoa" tro toi muc tuong ung trong "duong_dan" ben duoi.
+nguon_du_lieu:
+  - {ten: "TVmaze: danh sach show (REST API)", loai: json, khoa: tvmaze}
+  - {ten: "IMDb title.basics", loai: tsv, khoa: imdb_co_ban}
+  - {ten: "IMDb title.ratings", loai: tsv, khoa: imdb_diem}
+  - {ten: "Bang tra loai mang (nhom tu lam)", loai: csv, khoa: loai_mang}
+
 duong_dan:
   tvmaze: data/raw/tvmaze                     # thu muc cac trang shows_page_*.json
   imdb_co_ban: data/raw/title.basics.tsv.gz
@@ -18,6 +31,7 @@ nap:
   kich_thuoc_khoi: 500000                     # so dong moi khoi khi doc tep lon
 
 phan_tich:
+  pham_vi_nam: [1950, 2026]                   # nam cong chieu hop le [nho nhat, lon nhat]
   nguong_so_phieu: 100                        # tu muc nay tro len moi coi la diem dang tin
   quoc_gia_mang: United States                # chi phan tich cac mang cua nuoc nay
   loai_show: Scripted                         # chi phan tich cac show co kich ban
@@ -30,3 +44,35 @@ ngau_nhien:
 
 nhat_ky:
   muc: INFO                                   # DEBUG, INFO, WARNING, ERROR, CRITICAL
+
+# Ten cot goc -> ten cot chuan sau khi nap. Ten chuan la "hop dong" giua ba thanh vien.
+# Ba bang deu phai doi cot khoa ghep thanh ma_imdb.
+doi_ten_cot:
+  tvmaze:
+    id: ma_tvmaze
+    name: ten_tvmaze
+    status: trang_thai
+    type: loai_show
+    language: ngon_ngu
+    genres: the_loai_tvmaze
+    premiered: ngay_cong_chieu
+    ended: ngay_ket_thuc
+    runtime: thoi_luong_tvmaze
+    schedule.time: gio_phat
+    schedule.days: cac_ngay_phat
+    rating.average: diem_tvmaze
+    network.name: ten_mang
+    network.country.name: quoc_gia_mang
+    externals.imdb: ma_imdb
+  imdb_co_ban:
+    tconst: ma_imdb
+    titleType: loai_tieu_de
+    primaryTitle: ten_imdb
+    startYear: nam_bat_dau
+    endYear: nam_ket_thuc
+    runtimeMinutes: thoi_luong_imdb
+    genres: the_loai_imdb
+  imdb_diem:
+    tconst: ma_imdb
+    averageRating: diem_imdb
+    numVotes: so_phieu
