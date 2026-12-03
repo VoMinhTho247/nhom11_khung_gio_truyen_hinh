@@ -1,0 +1,7 @@
+tconst	titleType	primaryTitle	originalTitle	isAdult	startYear	endYear	runtimeMinutes	genres
+tt0000001	tvSeries	Alpha	Alpha	0	2000	2005	60	Drama
+tt0000002	tvMiniSeries	Beta	Beta	0	2001	\N	45	Crime,Drama
+tt0000003	movie	Gamma	Gamma	0	1999	\N	90	Comedy
+tt0000004	tvEpisode	Delta ep	Delta ep	0	2002	\N	30	Drama
+tt0000005	tvSeries	"Quoted Title	Quoted Title	0	2003	\N	\N	\N
+tt0000006	short	Short	Short	0	2004	\N	5	Short

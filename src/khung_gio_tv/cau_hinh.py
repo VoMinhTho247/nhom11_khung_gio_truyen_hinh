@@ -52,6 +52,25 @@ class CauHinh:
 
     # ---------------------------------------------------------------- thuoc tinh
     @property
+    def nhom(self) -> str:
+        return str(self._lay("du_an", "nhom"))
+
+    @property
+    def thanh_vien(self) -> list[str]:
+        return [str(x) for x in self._lay("du_an", "thanh_vien")]
+
+    @property
+    def cau_hoi(self) -> str:
+        return self._lay("du_an", "cau_hoi")
+
+    @property
+    def nguon_du_lieu(self) -> list[dict]:
+        """Danh sach nguon theo khuon tom_tat.json: ten, loai, duong_dan (dau gach cheo xuoi)."""
+        return [{"ten": m["ten"], "loai": m["loai"],
+                 "duong_dan": self.duong_dan(m["khoa"]).as_posix()}
+                for m in self._lay("nguon_du_lieu")]
+
+    @property
     def seed(self) -> int:
         return self._lay("ngau_nhien", "seed")
 
@@ -66,6 +85,17 @@ class CauHinh:
     @property
     def kich_thuoc_khoi(self) -> int:
         return self._lay("nap", "kich_thuoc_khoi")
+
+    @property
+    def pham_vi_nam(self) -> tuple[int, int]:
+        """Khoang nam cong chieu hop le: (nho nhat, lon nhat)."""
+        nho, lon = self._lay("phan_tich", "pham_vi_nam")
+        return nho, lon
+
+    @property
+    def doi_ten_cot(self) -> dict[str, dict[str, str]]:
+        """Bang doi ten cot goc -> cot chuan cho tung nguon: tvmaze, imdb_co_ban, imdb_diem."""
+        return {nguon: dict(bang) for nguon, bang in self._lay("doi_ten_cot").items()}
 
     @property
     def quoc_gia_mang(self) -> str:
@@ -99,6 +129,8 @@ class CauHinh:
                     f"duong_dan.{ten} = {gia_tri!r}: phai la duong dan tuong doi "
                     "tinh tu thu muc goc cua kho (khong co o dia, khong co '..')")
 
+        self._kiem_tra_du_an()
+        self._kiem_tra_pham_vi_nam_va_doi_ten()
         self._kiem_tra_so_nguyen("ngau_nhien.seed", self.seed, toi_thieu=0)
         self._kiem_tra_so_nguyen("phan_tich.nguong_so_phieu", self.nguong_so_phieu, toi_thieu=0)
         self._kiem_tra_so_nguyen("nap.kich_thuoc_khoi", self.kich_thuoc_khoi, toi_thieu=1)
@@ -115,6 +147,44 @@ class CauHinh:
         if self.muc_nhat_ky not in MUC_NHAT_KY_HOP_LE:
             raise LoiCauHinh(
                 f"nhat_ky.muc = {self.muc_nhat_ky!r}: phai la mot trong {MUC_NHAT_KY_HOP_LE}")
+
+    def _kiem_tra_pham_vi_nam_va_doi_ten(self) -> None:
+        """Kiem tra khoang nam va ba bang doi ten cot."""
+        khoang = self._lay("phan_tich", "pham_vi_nam")
+        if (not isinstance(khoang, list) or len(khoang) != 2
+                or not all(isinstance(x, int) and not isinstance(x, bool) for x in khoang)
+                or khoang[0] > khoang[1]):
+            raise LoiCauHinh("phan_tich.pham_vi_nam phai la [nam_nho, nam_lon] voi nam_nho <= nam_lon")
+        for nguon in ("tvmaze", "imdb_co_ban", "imdb_diem"):
+            bang = self._lay("doi_ten_cot", nguon)
+            if (not isinstance(bang, dict) or not bang
+                    or not all(isinstance(k, str) and isinstance(v, str) for k, v in bang.items())):
+                raise LoiCauHinh(f"doi_ten_cot.{nguon} phai la bang 'ten_goc: ten_chuan'")
+            if len(set(bang.values())) != len(bang):
+                raise LoiCauHinh(f"doi_ten_cot.{nguon}: co hai cot goc cung doi thanh mot ten chuan")
+            if "ma_imdb" not in bang.values():
+                raise LoiCauHinh(f"doi_ten_cot.{nguon} phai doi cot khoa ghep thanh ma_imdb")
+
+    def _kiem_tra_du_an(self) -> None:
+        """Kiem tra thong tin nhom va danh sach nguon du lieu."""
+        if not str(self._lay("du_an", "nhom")).strip():
+            raise LoiCauHinh("du_an.nhom khong duoc de trong")
+        thanh_vien = self._lay("du_an", "thanh_vien")
+        if (not isinstance(thanh_vien, list) or not thanh_vien
+                or not all(str(x).strip() for x in thanh_vien)):
+            raise LoiCauHinh("du_an.thanh_vien phai la danh sach MSSV, it nhat mot phan tu")
+        cau_hoi = self._lay("du_an", "cau_hoi")
+        if not isinstance(cau_hoi, str) or not cau_hoi.strip():
+            raise LoiCauHinh("du_an.cau_hoi phai la chuoi khong rong")
+        nguon = self._lay("nguon_du_lieu")
+        if not isinstance(nguon, list) or not nguon:
+            raise LoiCauHinh("nguon_du_lieu phai la danh sach, it nhat mot nguon")
+        for i, muc in enumerate(nguon, start=1):
+            if not isinstance(muc, dict) or not {"ten", "loai", "khoa"} <= set(muc):
+                raise LoiCauHinh(f"nguon_du_lieu[{i}] phai co du ba khoa: ten, loai, khoa")
+            if muc["khoa"] not in KHOA_DUONG_DAN:
+                raise LoiCauHinh(
+                    f"nguon_du_lieu[{i}].khoa = {muc['khoa']!r} khong co trong duong_dan")
 
     @staticmethod
     def _kiem_tra_so_nguyen(ten: str, gia_tri, toi_thieu: int) -> None:
