@@ -1,9 +1,9 @@
-"""Kiem thu cho lam_sach.py: lop truu tuong BuocLamSach va lop con BuocBoTrung."""
+"""Kiem thu cho lam_sach.py: BuocLamSach, BuocBoTrung va BuocEpKieu."""
 
 import pandas as pd
 import pytest
 
-from khung_gio_tv.lam_sach import BuocBoTrung, BuocLamSach
+from khung_gio_tv.lam_sach import BuocBoTrung, BuocEpKieu, BuocLamSach
 from khung_gio_tv.lop_co_so import LoiCauHinh, ThieuCotError
 
 
@@ -148,3 +148,141 @@ def test_buoc_bo_trung_repr_co_ten_lop_va_khoa():
     assert "BuocBoTrung" in chuoi
     assert "ma_imdb" in chuoi
     assert "last" in chuoi
+
+# ----------------------------------------------------------------- BuocEpKieu: ke thua & thuong
+def test_buoc_ep_kieu_la_mot_buoc_lam_sach():
+    """BuocEpKieu phai la mot BuocLamSach."""
+    assert isinstance(BuocEpKieu(), BuocLamSach)
+
+
+def test_buoc_ep_kieu_chuyen_dung_kieu_so_ngay_gio():
+    """Chuyen dung Int64, float64, datetime64 va giu gio dinh dang HH:MM hop le."""
+    bang = pd.DataFrame({
+        "so_phieu": ["100", "2500", None],
+        "diem_imdb": ["8.5", "7.0", None],
+        "ngay_cong_chieu": ["2020-05-01", "2021-12-31", None],
+        "gio_phat": [" 21:00 ", "00:30", "23:59"],
+    })
+    buoc = BuocEpKieu(
+        cot_so_nguyen=["so_phieu"],
+        cot_so_thuc=["diem_imdb"],
+        cot_ngay=["ngay_cong_chieu"],
+        cot_gio=["gio_phat"],
+    )
+    kq = buoc.ap_dung(bang)
+
+    assert str(kq["so_phieu"].dtype) == "Int64"
+    assert kq["so_phieu"].iloc[:2].tolist() == [100, 2500]
+    assert pd.isna(kq["so_phieu"].iloc[2])
+
+    assert str(kq["diem_imdb"].dtype) == "float64"
+    assert kq["diem_imdb"].iloc[:2].tolist() == [8.5, 7.0]
+
+    assert pd.api.types.is_datetime64_any_dtype(kq["ngay_cong_chieu"])
+    assert kq["ngay_cong_chieu"].iloc[0] == pd.Timestamp("2020-05-01")
+
+    assert kq["gio_phat"].tolist() == ["21:00", "00:30", "23:59"]
+    assert buoc.so_o_loi_kieu == {
+        "so_phieu": 0,
+        "diem_imdb": 0,
+        "ngay_cong_chieu": 0,
+        "gio_phat": 0,
+    }
+
+
+def test_buoc_ep_kieu_bat_gia_tri_sai_dinh_dang_va_dem_loi():
+    """Gia tri rac, so le o cot nguyen, ngay sai va gio ngoai 00:00-23:59 deu thanh NA."""
+    bang = pd.DataFrame({
+        "so_phieu": ["100", "khong_ro", "5.5", None],
+        "diem_imdb": ["8.5", "loi", None, "7.0"],
+        "ngay_cong_chieu": ["2020-05-01", "2024-99-99", None, "2021-12-31"],
+        "gio_phat": ["21:00", "25:00", "9pm", ""],
+    })
+    buoc = BuocEpKieu(
+        cot_so_nguyen=["so_phieu"],
+        cot_so_thuc=["diem_imdb"],
+        cot_ngay=["ngay_cong_chieu"],
+        cot_gio=["gio_phat"],
+    )
+    kq = buoc.ap_dung(bang)
+
+    assert kq["so_phieu"].iloc[1:].isna().all()
+    assert pd.isna(kq["diem_imdb"].iloc[1])
+    assert pd.isna(kq["ngay_cong_chieu"].iloc[1])
+    assert kq["gio_phat"].iloc[1:].isna().all()
+
+    # Chi dem so o loi moi phat sinh, khong dem nham cac o von da la None
+    assert buoc.so_o_loi_kieu == {
+        "so_phieu": 2,
+        "diem_imdb": 1,
+        "ngay_cong_chieu": 1,
+        "gio_phat": 3,
+    }
+
+
+# ----------------------------------------------------------------- BuocEpKieu: yeu cau cua de
+def test_buoc_ep_kieu_khong_sua_bang_dau_vao():
+    """Bang dau vao giu nguyen va ket qua la doi tuong moi."""
+    bang = pd.DataFrame({"diem_imdb": ["8.0", "9.0"], "gio_phat": ["20:00", "21:00"]})
+    goc = bang.copy()
+    kq = BuocEpKieu(cot_so_thuc=["diem_imdb"], cot_gio=["gio_phat"]).ap_dung(bang)
+    pd.testing.assert_frame_equal(bang, goc)
+    assert kq is not bang
+
+
+def test_buoc_ep_kieu_ap_dung_hai_lan_cho_ket_qua_nhu_nhau():
+    """Tinh bat bien: chay hai lan tren cung dau vao cho ket qua trung khop."""
+    bang = pd.DataFrame({"so_phieu": ["10", "sai"], "gio_phat": ["20:00", "99:99"]})
+    buoc = BuocEpKieu(cot_so_nguyen=["so_phieu"], cot_gio=["gio_phat"])
+    pd.testing.assert_frame_equal(buoc.ap_dung(bang), buoc.ap_dung(bang))
+
+
+# ----------------------------------------------------------------- BuocEpKieu: ca bien
+def test_buoc_ep_kieu_bang_rong_giu_nguyen_cau_truc():
+    """Bang 0 dong van ep kieu cot dung chuan ma khong loi."""
+    bang = pd.DataFrame({"so_phieu": [], "diem_imdb": [], "gio_phat": []})
+    buoc = BuocEpKieu(
+        cot_so_nguyen=["so_phieu"],
+        cot_so_thuc=["diem_imdb"],
+        cot_gio=["gio_phat"],
+    )
+    kq = buoc.ap_dung(bang)
+    assert len(kq) == 0
+    assert str(kq["so_phieu"].dtype) == "Int64"
+    assert str(kq["diem_imdb"].dtype) == "float64"
+
+
+def test_buoc_ep_kieu_cot_toan_gia_tri_thieu():
+    """Cot toan None khong phat sinh loi ep kieu."""
+    bang = pd.DataFrame({
+        "so_phieu": [None, None],
+        "diem_imdb": [None, None],
+        "ngay_cong_chieu": [None, None],
+        "gio_phat": [None, None],
+    })
+    buoc = BuocEpKieu(
+        cot_so_nguyen=["so_phieu"],
+        cot_so_thuc=["diem_imdb"],
+        cot_ngay=["ngay_cong_chieu"],
+        cot_gio=["gio_phat"],
+    )
+    kq = buoc.ap_dung(bang)
+    assert all(kq[c].isna().all() for c in bang.columns)
+    assert all(v == 0 for v in buoc.so_o_loi_kieu.values())
+
+
+def test_buoc_ep_kieu_thieu_cot_bao_loi():
+    """Bang thieu cot da khai bao thi nem ThieuCotError kem ten cot."""
+    bang = pd.DataFrame({"diem_imdb": ["8.0"]})
+    with pytest.raises(ThieuCotError, match="gio_phat"):
+        BuocEpKieu(cot_gio=["gio_phat"]).ap_dung(bang)
+
+
+# ----------------------------------------------------------------- BuocEpKieu: cau hinh
+def test_buoc_ep_kieu_tat_ca_cot_va_repr():
+    """Thuoc tinh tat_ca_cot va repr hoat dong dung."""
+    buoc = BuocEpKieu(cot_so_nguyen=["a"], cot_gio=["b"])
+    assert buoc.tat_ca_cot == ["a", "b"]
+    chuoi = repr(buoc)
+    assert "BuocEpKieu" in chuoi
+    assert "['a']" in chuoi
