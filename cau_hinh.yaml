@@ -1,0 +1,32 @@
+# Cau hinh cua chuong trinh. Moi gia tri rieng cua bo du lieu (ten tep, nguong, loai tieu de...)
+# phai nam o day, khong viet co dinh trong ma. Duong dan tinh tu thu muc goc cua kho.
+
+duong_dan:
+  tvmaze: data/raw/tvmaze                     # thu muc cac trang shows_page_*.json
+  imdb_co_ban: data/raw/title.basics.tsv.gz
+  imdb_diem: data/raw/title.ratings.tsv.gz
+  loai_mang: data/external/loai_mang.csv      # bang tra tu lam: ten_mang -> loai_mang
+  thu_muc_trung_gian: data/interim
+  thu_muc_da_xu_ly: data/processed
+  thu_muc_bang: ket_qua/bang
+  thu_muc_hinh: ket_qua/hinh
+  tom_tat: ket_qua/tom_tat.json
+  nhat_ky: ket_qua/nhat_ky.log
+
+nap:
+  loai_tieu_de: [tvSeries, tvMiniSeries]      # chi giu cac loai nay khi doc title.basics
+  kich_thuoc_khoi: 500000                     # so dong moi khoi khi doc tep lon
+
+phan_tich:
+  nguong_so_phieu: 100                        # tu muc nay tro len moi coi la diem dang tin
+  quoc_gia_mang: United States                # chi phan tich cac mang cua nuoc nay
+  loai_show: Scripted                         # chi phan tich cac show co kich ban
+
+bieu_do:
+  dpi: 150                                    # de bai yeu cau tu 150 tro len
+
+ngau_nhien:
+  seed: 42
+
+nhat_ky:
+  muc: INFO                                   # DEBUG, INFO, WARNING, ERROR, CRITICAL
