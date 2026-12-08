@@ -422,3 +422,91 @@ class BuocChuanHoaDanhMuc(BuocLamSach):
                 f"chuan_hoa_chu={self._chuan_hoa_chu!r}, gop_bien_the={self._gop_bien_the!r}, "
                 f"tu_dien_thay_the={self._tu_dien_thay_the!r})")
 
+# ---------------------------------------------------------------- buoc 3: bo trung
+class BuocBoTrung(BuocLamSach):
+    """Bo ban ghi trung theo cot dinh danh; dong thieu khoa duoc giu nguyen."""
+
+    KHOA_THONG_KE = "ban_ghi_trung"
+    CACH_GIU_HOP_LE = ("first", "last")
+
+    def __init__(self, khoa_dinh_danh: list[str], giu: str = "first") -> None:
+        """Khoi tao buoc bo trung.
+
+        Tham so:
+            khoa_dinh_danh: cac cot cung xac dinh mot ban ghi (vi du ["ma_tvmaze"]).
+            giu: giu ban ghi dau tien ("first") hay cuoi cung ("last") trong nhom trung.
+
+        Ngoai le:
+            LoiCauHinh: khi khoa_dinh_danh rong hoac giu khong hop le.
+        """
+        if not khoa_dinh_danh:
+            raise LoiCauHinh("BuocBoTrung: khoa_dinh_danh khong duoc rong")
+        if giu not in self.CACH_GIU_HOP_LE:
+            raise LoiCauHinh(f"BuocBoTrung: giu phai la 'first' hoac 'last', nhan duoc {giu!r}")
+        self._khoa_dinh_danh = list(khoa_dinh_danh)
+        self._giu = giu
+        self._so_dong_da_bo = 0
+
+    @property
+    def khoa_dinh_danh(self) -> list[str]:
+        """Tra ve ban sao danh sach cot dinh danh."""
+        return list(self._khoa_dinh_danh)
+
+    @property
+    def so_dong_da_bo(self) -> int:
+        """Tra ve so dong bi bo o lan ap_dung gan nhat (0 neu chua chay)."""
+        return self._so_dong_da_bo
+
+    def ap_dung(self, df: pd.DataFrame) -> pd.DataFrame:
+        """Bo ban ghi trung theo cac cot dinh danh.
+
+        Tham so:
+            df: bang du lieu dau vao; khong bi sua truc tiep.
+
+        Tra ve:
+            Bang moi da bo dong trung, danh lai chi muc tu 0.
+
+        Ngoai le:
+            ThieuCotError: khi bang thieu mot cot dinh danh.
+        """
+        bi_bo = self._mat_na_dong_trung(df)
+        self._so_dong_da_bo = int(bi_bo.sum())
+        return df[~bi_bo].reset_index(drop=True)
+
+    def dem_van_de(self, df: pd.DataFrame) -> int:
+        """Dem so dong trung se bi bo.
+
+        Tham so:
+            df: bang can dem; khong bi sua.
+
+        Tra ve:
+            So dong co khoa dinh danh trung voi mot dong giu lai.
+
+        Ngoai le:
+            ThieuCotError: khi bang thieu mot cot dinh danh.
+        """
+        return int(self._mat_na_dong_trung(df).sum())
+
+    def dong_van_de(self, df: pd.DataFrame) -> list:
+        """Liet ke nhan chi muc cac dong trung se bi bo (khong gom dong duoc giu lai).
+
+        Tham so:
+            df: bang can kiem tra; khong bi sua.
+
+        Tra ve:
+            Danh sach nhan chi muc cac dong trung.
+
+        Ngoai le:
+            ThieuCotError: khi bang thieu mot cot dinh danh.
+        """
+        return df.index[self._mat_na_dong_trung(df).to_numpy()].tolist()
+
+    def _mat_na_dong_trung(self, df: pd.DataFrame) -> pd.Series:
+        """Mat na True o dong trung khoa (dong thieu khoa khong bi coi la trung)."""
+        _kiem_tra_cot(df, self._khoa_dinh_danh, "BuocBoTrung")
+        co_khoa = df[self._khoa_dinh_danh].notna().all(axis=1)
+        return co_khoa & df.duplicated(subset=self._khoa_dinh_danh, keep=self._giu)
+
+    def __repr__(self) -> str:
+        return f"{type(self).__name__}(khoa_dinh_danh={self._khoa_dinh_danh!r}, giu={self._giu!r})"
+
