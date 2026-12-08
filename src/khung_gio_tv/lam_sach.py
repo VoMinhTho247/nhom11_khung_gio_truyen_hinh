@@ -238,3 +238,187 @@ class BuocEpKieu(BuocLamSach):
                 f"cot_so_thuc={self._cot_so_thuc!r}, cot_ngay={self._cot_ngay!r}, "
                 f"cot_gio={self._cot_gio!r})")
 
+# ---------------------------------------------------------------- buoc 2: chuan hoa danh muc
+class BuocChuanHoaDanhMuc(BuocLamSach):
+    """Chuan hoa cot danh muc: cat khoang trang, dong nhat chu hoa/thuong, doi theo tu dien,
+    gop cac cach viet khac nhau cua cung mot gia tri. Cot dang danh sach duoc xu ly tung phan tu."""
+
+    KHOA_THONG_KE = "danh_muc_chuan_hoa"
+
+    def __init__(self, cot_danh_muc: list[str], xoa_khoang_trang: bool = True,
+                 chuan_hoa_chu: str = "giu_nguyen",
+                 tu_dien_thay_the: dict[str, dict[str, str]] | None = None,
+                 gop_bien_the: bool = False) -> None:
+        """Khoi tao buoc chuan hoa danh muc.
+
+        Tham so:
+            cot_danh_muc: cac cot danh muc can chuan hoa.
+            xoa_khoang_trang: cat khoang trang dau/cuoi va gop khoang trang lien tiep.
+            chuan_hoa_chu: mot trong giu_nguyen, viet_hoa, viet_thuong, viet_hoa_dau_tu
+                (luu y viet_hoa_dau_tu doi "HBO" thanh "Hbo").
+            tu_dien_thay_the: cot -> {gia_tri cu -> gia_tri moi}; gia tri cu viet theo dang
+                da qua cac buoc cat khoang trang va doi chu o tren.
+            gop_bien_the: gop cac cach viet chi khac nhau o hoa/thuong, dau cach, dau cau
+                (vi du "E!" va "E") ve cach viet xuat hien nhieu nhat.
+
+        Ngoai le:
+            LoiCauHinh: khi cot_danh_muc rong hoac chuan_hoa_chu khong hop le.
+        """
+        if not cot_danh_muc:
+            raise LoiCauHinh("BuocChuanHoaDanhMuc: cot_danh_muc khong duoc rong")
+        if chuan_hoa_chu not in CACH_CHUAN_HOA_CHU:
+            raise LoiCauHinh(f"BuocChuanHoaDanhMuc: chuan_hoa_chu phai la mot trong "
+                             f"{CACH_CHUAN_HOA_CHU}, nhan duoc {chuan_hoa_chu!r}")
+        self._cot_danh_muc = list(cot_danh_muc)
+        self._xoa_khoang_trang = bool(xoa_khoang_trang)
+        self._chuan_hoa_chu = chuan_hoa_chu
+        self._tu_dien_thay_the = {cot: dict(bang) for cot, bang in (tu_dien_thay_the or {}).items()}
+        self._gop_bien_the = bool(gop_bien_the)
+        self._so_o_da_chuan_hoa: dict[str, int] = {}
+
+    @property
+    def cot_danh_muc(self) -> list[str]:
+        """Tra ve ban sao danh sach cot danh muc."""
+        return list(self._cot_danh_muc)
+
+    @property
+    def so_o_da_chuan_hoa(self) -> dict[str, int]:
+        """Tra ve so o da duoc doi gia tri moi cot o lan ap_dung gan nhat."""
+        return dict(self._so_o_da_chuan_hoa)
+
+    def lay_tu_dien_thay_the(self, cot: str) -> dict[str, str] | None:
+        """Lay tu dien thay the cua mot cot.
+
+        Tham so:
+            cot: ten cot danh muc.
+
+        Tra ve:
+            Ban sao tu dien gia tri cu -> gia tri moi, hoac None neu cot khong co tu dien.
+        """
+        bang = self._tu_dien_thay_the.get(cot)
+        return None if bang is None else dict(bang)
+
+    def ap_dung(self, df: pd.DataFrame) -> pd.DataFrame:
+        """Chuan hoa cac cot danh muc.
+
+        Tham so:
+            df: bang du lieu dau vao; khong bi sua truc tiep.
+
+        Tra ve:
+            Bang moi co cac cot danh muc da chuan hoa.
+
+        Ngoai le:
+            ThieuCotError: khi mot cot danh muc khong co trong df.
+        """
+        ket_qua, self._so_o_da_chuan_hoa, _ = self._chuan_hoa(df)
+        return ket_qua
+
+    def dem_van_de(self, df: pd.DataFrame) -> int:
+        """Dem so o se bi doi gia tri neu chuan hoa (bang da chuan hoa thi bang 0).
+
+        Tham so:
+            df: bang can dem; khong bi sua.
+
+        Tra ve:
+            Tong so o khac sau khi chuan hoa o moi cot danh muc.
+
+        Ngoai le:
+            ThieuCotError: khi mot cot danh muc khong co trong df.
+        """
+        return sum(self._chuan_hoa(df)[1].values())
+
+    def dong_van_de(self, df: pd.DataFrame) -> list:
+        """Liet ke nhan chi muc cac dong co it nhat mot o se bi doi gia tri khi chuan hoa.
+
+        Tham so:
+            df: bang can kiem tra; khong bi sua.
+
+        Tra ve:
+            Danh sach nhan chi muc cac dong se bi doi.
+
+        Ngoai le:
+            ThieuCotError: khi mot cot danh muc khong co trong df.
+        """
+        return df.index[self._chuan_hoa(df)[2]].tolist()
+
+    def _chuan_hoa(self, df: pd.DataFrame) -> tuple[pd.DataFrame, dict[str, int], np.ndarray]:
+        """Chuan hoa moi cot danh muc, tra ve bang moi, so o doi theo cot, mat na dong bi doi."""
+        _kiem_tra_cot(df, self._cot_danh_muc + list(self._tu_dien_thay_the), "BuocChuanHoaDanhMuc")
+        ket_qua = df.copy()
+        so_o_doi = {}
+        dong_doi = np.zeros(len(df), dtype=bool)
+        for cot in dict.fromkeys(self._cot_danh_muc + list(self._tu_dien_thay_the)):
+            goc = ket_qua[cot]
+            moi = goc.map(lambda x, c=cot: self._chuan_hoa_gia_tri(c, x))
+            if self._gop_bien_the:
+                bang_chuan = self._bang_cach_viet_chuan(moi)
+                moi = moi.map(lambda x: self._doi_cach_viet(x, bang_chuan))
+            doi = np.array([_khac_nhau(a, b) for a, b in zip(goc, moi)], dtype=bool)
+            so_o_doi[cot] = int(doi.sum())
+            dong_doi |= doi
+            ket_qua[cot] = moi
+        return ket_qua, so_o_doi, dong_doi
+
+    def _chuan_hoa_chuoi(self, cot: str, chuoi: str) -> str:
+        """Cat khoang trang, doi chu, roi doi theo tu dien cua cot."""
+        if self._xoa_khoang_trang:
+            chuoi = re.sub(r"\s+", " ", chuoi).strip()
+        if self._chuan_hoa_chu == "viet_thuong":
+            chuoi = chuoi.lower()
+        elif self._chuan_hoa_chu == "viet_hoa":
+            chuoi = chuoi.upper()
+        elif self._chuan_hoa_chu == "viet_hoa_dau_tu":
+            chuoi = chuoi.title()
+        return self._tu_dien_thay_the.get(cot, {}).get(chuoi, chuoi)
+
+    def _chuan_hoa_gia_tri(self, cot: str, gia_tri: object) -> object:
+        """Chuan hoa mot o: chuoi, hoac tung phan tu chuoi cua danh sach; o khac giu nguyen."""
+        if isinstance(gia_tri, str):
+            return self._chuan_hoa_chuoi(cot, gia_tri)
+        if isinstance(gia_tri, list):
+            return [self._chuan_hoa_chuoi(cot, x) if isinstance(x, str) else x for x in gia_tri]
+        return gia_tri
+
+    @staticmethod
+    def _cac_chuoi(gia_tri: object) -> list[str]:
+        """Liet ke cac chuoi trong mot o (mot chuoi, hoac cac phan tu chuoi cua danh sach)."""
+        if isinstance(gia_tri, str):
+            return [gia_tri]
+        if isinstance(gia_tri, list):
+            return [x for x in gia_tri if isinstance(x, str)]
+        return []
+
+    @staticmethod
+    def _khoa_so_khop(chuoi: str) -> str:
+        """Khoa so khop: bo hoa/thuong, dau cach, dau cau va gach duoi."""
+        return re.sub(r"[\W_]+", "", chuoi.casefold())
+
+    def _bang_cach_viet_chuan(self, cot: pd.Series) -> dict[str, str]:
+        """Voi moi nhom cach viet cung khoa so khop, chon cach viet xuat hien nhieu nhat
+        (hoa nhau thi chon theo thu tu chu cai) lam cach viet chuan."""
+        dem = Counter(s for gia_tri in cot for s in self._cac_chuoi(gia_tri))
+        nhom: dict[str, list[str]] = {}
+        for chuoi in dem:
+            khoa = self._khoa_so_khop(chuoi)
+            if khoa:
+                nhom.setdefault(khoa, []).append(chuoi)
+        bang = {}
+        for cac_cach_viet in nhom.values():
+            chuan = min(cac_cach_viet, key=lambda s: (-dem[s], s))
+            bang.update({s: chuan for s in cac_cach_viet})
+        return bang
+
+    def _doi_cach_viet(self, gia_tri: object, bang_chuan: dict[str, str]) -> object:
+        """Doi mot o ve cach viet chuan theo bang_chuan."""
+        if isinstance(gia_tri, str):
+            return bang_chuan.get(gia_tri, gia_tri)
+        if isinstance(gia_tri, list):
+            return [bang_chuan.get(x, x) if isinstance(x, str) else x for x in gia_tri]
+        return gia_tri
+
+    def __repr__(self) -> str:
+        return (f"{type(self).__name__}(cot_danh_muc={self._cot_danh_muc!r}, "
+                f"xoa_khoang_trang={self._xoa_khoang_trang!r}, "
+                f"chuan_hoa_chu={self._chuan_hoa_chu!r}, gop_bien_the={self._gop_bien_the!r}, "
+                f"tu_dien_thay_the={self._tu_dien_thay_the!r})")
+
