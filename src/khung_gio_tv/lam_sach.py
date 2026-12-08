@@ -510,3 +510,156 @@ class BuocBoTrung(BuocLamSach):
     def __repr__(self) -> str:
         return f"{type(self).__name__}(khoa_dinh_danh={self._khoa_dinh_danh!r}, giu={self._giu!r})"
 
+# ---------------------------------------------------------------- buoc 4: xu ly thieu
+class BuocXuLyThieu(BuocLamSach):
+    """Xu ly o thieu o cac cot bat buoc: loai dong, dien gia tri mac dinh, hoac thay theo tu dien.
+
+    Thieu gom NaN that va thieu ngam (chuoi rong, `\\N`, danh sach rong)."""
+
+    KHOA_THONG_KE = "gia_tri_thieu"
+
+    def __init__(self, cot_bat_buoc: list[str], cach_xu_ly: str = "loai_bo",
+                 gia_tri_mac_dinh: dict[str, object] | None = None,
+                 tu_dien_thay_the: dict[str, dict[object, object]] | None = None,
+                 gia_tri_ngam: tuple[str, ...] = ()) -> None:
+        """Khoi tao buoc xu ly thieu.
+
+        Tham so:
+            cot_bat_buoc: cac cot khong duoc thieu.
+            cach_xu_ly: "loai_bo" (bo dong), "gia_tri_mac_dinh" hoac "tu_dien_thay_the".
+            gia_tri_mac_dinh: cot -> gia tri dien vao o thieu.
+            tu_dien_thay_the: cot -> {gia_tri cu -> gia_tri moi}, ap dung truoc khi tim o thieu.
+            gia_tri_ngam: cac chuoi duoc coi la thieu (vi du "\\N", "").
+
+        Ngoai le:
+            LoiCauHinh: khi cot_bat_buoc rong, cach_xu_ly khong hop le, hoac thieu tham so can.
+        """
+        if not cot_bat_buoc:
+            raise LoiCauHinh("BuocXuLyThieu: cot_bat_buoc khong duoc rong")
+        if cach_xu_ly not in CACH_XU_LY_THIEU:
+            raise LoiCauHinh(f"BuocXuLyThieu: cach_xu_ly phai la mot trong {CACH_XU_LY_THIEU}, "
+                             f"nhan duoc {cach_xu_ly!r}")
+        if cach_xu_ly == "gia_tri_mac_dinh" and not gia_tri_mac_dinh:
+            raise LoiCauHinh("BuocXuLyThieu: can gia_tri_mac_dinh khi "
+                             "cach_xu_ly='gia_tri_mac_dinh'")
+        if cach_xu_ly == "tu_dien_thay_the" and not tu_dien_thay_the:
+            raise LoiCauHinh("BuocXuLyThieu: can tu_dien_thay_the khi "
+                             "cach_xu_ly='tu_dien_thay_the'")
+        self._cot_bat_buoc = list(cot_bat_buoc)
+        self._cach_xu_ly = cach_xu_ly
+        self._gia_tri_mac_dinh = dict(gia_tri_mac_dinh or {})
+        self._tu_dien_thay_the = {cot: dict(bang) for cot, bang in (tu_dien_thay_the or {}).items()}
+        self._gia_tri_ngam = tuple(gia_tri_ngam)
+        self._so_dong_da_bo = 0
+        self._so_o_da_dien: dict[str, int] = {}
+
+    @property
+    def cot_bat_buoc(self) -> list[str]:
+        """Tra ve ban sao danh sach cot bat buoc."""
+        return list(self._cot_bat_buoc)
+
+    @property
+    def cach_xu_ly(self) -> str:
+        """Tra ve cach xu ly o thieu."""
+        return self._cach_xu_ly
+
+    @property
+    def so_dong_da_bo(self) -> int:
+        """Tra ve so dong bi loai vi thieu cot bat buoc o lan ap_dung gan nhat."""
+        return self._so_dong_da_bo
+
+    @property
+    def so_o_da_dien(self) -> dict[str, int]:
+        """Tra ve so o da dien hoac thay moi cot o lan ap_dung gan nhat."""
+        return dict(self._so_o_da_dien)
+
+    def lay_tu_dien_thay_the(self, cot: str) -> dict[object, object] | None:
+        """Lay tu dien thay the cua mot cot.
+
+        Tham so:
+            cot: ten cot bat buoc.
+
+        Tra ve:
+            Ban sao tu dien gia tri cu -> gia tri moi, hoac None neu cot khong co tu dien.
+        """
+        bang = self._tu_dien_thay_the.get(cot)
+        return None if bang is None else dict(bang)
+
+    def ap_dung(self, df: pd.DataFrame) -> pd.DataFrame:
+        """Xu ly o thieu o cac cot bat buoc theo cach_xu_ly.
+
+        Tham so:
+            df: bang du lieu dau vao; khong bi sua truc tiep.
+
+        Tra ve:
+            Bang moi; o thieu ngam da doi thanh NaN, roi bi loai dong hoac duoc dien.
+
+        Ngoai le:
+            ThieuCotError: khi mot cot bat buoc, mac dinh hoac tu dien khong co trong df.
+        """
+        _kiem_tra_cot(df, self._cot_can_co(), "BuocXuLyThieu")
+        ket_qua = df.copy()
+        self._so_dong_da_bo = 0
+        self._so_o_da_dien = {}
+        for cot in self._cot_bat_buoc:
+            serie = ket_qua[cot]
+            if self._cach_xu_ly == "tu_dien_thay_the" and cot in self._tu_dien_thay_the:
+                bang = self._tu_dien_thay_the[cot]
+                co_trong_tu_dien = serie.map(lambda x: isinstance(x, str) and x in bang)
+                serie = serie.map(lambda x: bang[x] if isinstance(x, str) and x in bang else x)
+                self._so_o_da_dien[cot] = int(co_trong_tu_dien.sum())
+            serie = serie.mask(_mat_na_thieu(serie, self._gia_tri_ngam))   # thieu ngam -> NaN
+            if self._cach_xu_ly == "gia_tri_mac_dinh" and cot in self._gia_tri_mac_dinh:
+                self._so_o_da_dien[cot] = int(serie.isna().sum())
+                serie = serie.fillna(self._gia_tri_mac_dinh[cot])
+            ket_qua[cot] = serie
+        if self._cach_xu_ly == "loai_bo":
+            con_du = ket_qua[self._cot_bat_buoc].notna().all(axis=1)
+            self._so_dong_da_bo = int((~con_du).sum())
+            ket_qua = ket_qua[con_du].reset_index(drop=True)
+        return ket_qua
+
+    def dem_van_de(self, df: pd.DataFrame) -> int:
+        """Dem so o thieu (NaN hoac thieu ngam) o cac cot bat buoc.
+
+        Tham so:
+            df: bang can dem; khong bi sua.
+
+        Tra ve:
+            Tong so o thieu o cac cot bat buoc.
+
+        Ngoai le:
+            ThieuCotError: khi mot cot bat buoc khong co trong df.
+        """
+        _kiem_tra_cot(df, self._cot_bat_buoc, "BuocXuLyThieu")
+        return int(sum(_mat_na_thieu(df[cot], self._gia_tri_ngam).sum()
+                       for cot in self._cot_bat_buoc))
+
+    def dong_van_de(self, df: pd.DataFrame) -> list:
+        """Liet ke nhan chi muc cac dong thieu it nhat mot cot bat buoc.
+
+        Tham so:
+            df: bang can kiem tra; khong bi sua.
+
+        Tra ve:
+            Danh sach nhan chi muc cac dong co o thieu o cot bat buoc.
+
+        Ngoai le:
+            ThieuCotError: khi mot cot bat buoc khong co trong df.
+        """
+        _kiem_tra_cot(df, self._cot_bat_buoc, "BuocXuLyThieu")
+        thieu = np.zeros(len(df), dtype=bool)
+        for cot in self._cot_bat_buoc:
+            thieu |= _mat_na_thieu(df[cot], self._gia_tri_ngam).to_numpy()
+        return df.index[thieu].tolist()
+
+    def _cot_can_co(self) -> list[str]:
+        """Moi cot ma buoc nay doc: bat buoc, co gia tri mac dinh, co tu dien."""
+        return list(dict.fromkeys(
+            self._cot_bat_buoc + list(self._gia_tri_mac_dinh) + list(self._tu_dien_thay_the)))
+
+    def __repr__(self) -> str:
+        return (f"{type(self).__name__}(cot_bat_buoc={self._cot_bat_buoc!r}, "
+                f"cach_xu_ly={self._cach_xu_ly!r}, gia_tri_mac_dinh={self._gia_tri_mac_dinh!r}, "
+                f"tu_dien_thay_the={self._tu_dien_thay_the!r})")
+
