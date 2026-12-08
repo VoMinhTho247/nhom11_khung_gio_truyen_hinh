@@ -806,3 +806,47 @@ class ThongKeLamSach:
     def __repr__(self) -> str:
         return f"{type(self).__name__}({self._bo_lam_sach!r})"
 
+
+# ---------------------------------------------------------
+def _doc_cau_hinh_mac_dinh() -> CauHinh:
+    """Doc cau_hinh.yaml o thu muc dang chay; neu khong co thi doc o thu muc goc cua kho."""
+    tep = Path("cau_hinh.yaml")
+    if not tep.is_file():
+        tep = Path(__file__).resolve().parents[2] / "cau_hinh.yaml"
+    return CauHinh.tu_tep(tep)
+
+
+def lam_sach(df: pd.DataFrame) -> pd.DataFrame:
+    """Lam sach mot bang du lieu theo cac buoc khai bao trong cau_hinh.yaml.
+
+    Tham so:
+        df: bang du lieu da ghep; khong bi sua truc tiep.
+
+    Tra ve:
+        Bang moi da qua cac buoc lam sach.
+
+    Ngoai le:
+        LoiCauHinh: khi cau_hinh.yaml khong khai bao buoc lam sach nao hoac khai bao sai.
+        ThieuCotError: khi mot cot can thiet khong co trong df.
+    """
+    return BoLamSach.tu_cau_hinh(_doc_cau_hinh_mac_dinh()).ap_dung(df)
+
+
+def thong_ke_lam_sach(truoc: pd.DataFrame, sau: pd.DataFrame) -> dict[str, int]:
+    """Thong ke luong du lieu da xu ly giua bang truoc va bang sau khi lam sach.
+
+    Tham so:
+        truoc: bang truoc khi lam sach.
+        sau: bang sau khi lam sach.
+
+    Tra ve:
+        Tu dien dung bon khoa "gia_tri_thieu", "ban_ghi_trung", "kieu_sai",
+        "danh_muc_chuan_hoa"; moi khoa ung voi mot so nguyen (so o hoac so dong da xu ly).
+
+    Ngoai le:
+        ThieuCotError: khi truoc hoac sau thieu mot cot can dem.
+        LoiCauHinh: khi cau_hinh.yaml khai bao buoc lam sach sai.
+    """
+    bo_lam_sach = BoLamSach.tu_cau_hinh(_doc_cau_hinh_mac_dinh())
+    return ThongKeLamSach(bo_lam_sach).so_sanh(truoc, sau)
+
