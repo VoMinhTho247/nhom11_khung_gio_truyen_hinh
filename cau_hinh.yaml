@@ -36,6 +36,26 @@ phan_tich:
   quoc_gia_mang: United States                # chi phan tich cac mang cua nuoc nay
   loai_show: Scripted                         # chi phan tich cac show co kich ban
 
+lam_sach:
+  gia_tri_thieu_ngam: ["", "\\N"]
+  ep_kieu:
+    cot_so_nguyen: [nam_bat_dau, nam_ket_thuc, thoi_luong_tvmaze, thoi_luong_imdb]
+    cot_so_thuc: [diem_tvmaze, diem_imdb, so_phieu]
+    cot_ngay: [ngay_cong_chieu, ngay_ket_thuc]
+    cot_gio: [gio_phat]
+    dinh_dang_ngay: "%Y-%m-%d"
+  chuan_hoa_danh_muc:
+    cot_danh_muc: [ten_mang, loai_mang, the_loai_tvmaze]
+    xoa_khoang_trang: true
+    chuan_hoa_chu: giu_nguyen
+    gop_bien_the: true
+  bo_trung:
+    khoa_dinh_danh: [ma_tvmaze]
+    giu: first
+  xu_ly_thieu:
+    cot_bat_buoc: [ma_tvmaze, ten_tvmaze]
+    cach_xu_ly: loai_bo
+
 bieu_do:
   dpi: 150                                    # de bai yeu cau tu 150 tro len
 
@@ -76,3 +96,11 @@ doi_ten_cot:
     tconst: ma_imdb
     averageRating: diem_imdb
     numVotes: so_phieu
+
+phan_tich:
+  nam_toi_thieu: 2000
+  nam_toi_da: 2025
+  ranh_gioi_nhom_gio: {sang: "06:00", chieu: "12:00", toi: "18:00"}
+  so_show_toi_thieu_moi_khung: 15
+  nguong_nhom_nho: 5
+  cot_nhom_doi_chieu: ["the_loai_chinh", "loai_mang"]
