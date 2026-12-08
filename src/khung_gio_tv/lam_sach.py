@@ -1,175 +1,60 @@
-"""Cac buoc lam sach du lieu: lop truu tuong va cac lop con, moi lop con xu ly mot khuyet tat."""
+"""Cac buoc lam sach du lieu: lop truu tuong BuocLamSach va cac lop con (moi lop mot khuyet tat).
 
-from abc import ABC, abstractmethod
-
+Thu tu ap dung do BoLamSach quyet dinh, cac buoc va tham so doc tu muc `lam_sach` trong
+cau_hinh.yaml. Moi buoc tu dem duoc so o/dong "con van de" (dem_van_de) de thong_ke_lam_sach
+so sanh bang truoc va bang sau.
+"""
+import logging
 import re
+from abc import ABC, abstractmethod
+from collections import Counter
+from datetime import datetime
+from pathlib import Path
+
+import numpy as np
 import pandas as pd
 
+from .cau_hinh import CauHinh
+from .lop_co_so import LoiCauHinh, ThieuCotError
 
-from khung_gio_tv.lop_co_so import LoiCauHinh, ThieuCotError
-
-class BuocLamSach(ABC):
-    """Giao dien chung: mot buoc lam sach nhan mot bang va tra ve mot bang moi."""
-
-    @abstractmethod
-    def ap_dung(self, df: pd.DataFrame) -> pd.DataFrame:
-        """Ap dung buoc lam sach len bang du lieu.
-
-        Tham so:
-            df: bang du lieu dau vao; khong duoc sua truc tiep.
-
-        Tra ve:
-            Bang moi da qua buoc lam sach.
-
-        Ngoai le:
-            ThieuCotError: khi bang thieu mot cot ma buoc nay can.
-        """
-
-    def __repr__(self) -> str:
-        """Ten lop, dung khi ghi nhat ky."""
-        return f"{type(self).__name__}()"
+KHOA_THONG_KE = ("gia_tri_thieu", "ban_ghi_trung", "kieu_sai", "danh_muc_chuan_hoa")
+CACH_CHUAN_HOA_CHU = ("giu_nguyen", "viet_hoa", "viet_thuong", "viet_hoa_dau_tu")
+CACH_XU_LY_THIEU = ("loai_bo", "gia_tri_mac_dinh", "tu_dien_thay_the")
+NHAT_KY = logging.getLogger("chay.lam_sach")
 
 
-class BuocBoTrung(BuocLamSach):
-    """Bo cac ban ghi trung theo cot dinh danh; dong thieu khoa khong bi coi la trung."""
+# ---------------------------------------------------------------- ham dung chung (noi bo)
+def _kiem_tra_cot(df: pd.DataFrame, cac_cot: list[str], noi: str) -> None:
+    """Bao ThieuCotError neu bang thieu cot; thong bao ghi ro buoc gap loi va moi cot thieu."""
+    cot_thieu = [cot for cot in cac_cot if cot not in df.columns]
+    if cot_thieu:
+        raise ThieuCotError(f"{noi}: bang thieu cot bat buoc {cot_thieu}")
 
-    CACH_GIU_HOP_LE = ("first", "last")
 
-    def __init__(self, khoa_dinh_danh: list[str], giu: str = "first") -> None:
-        """Khoi tao buoc bo trung.
+def _la_thieu_ngam(gia_tri: object, gia_tri_ngam: tuple[str, ...]) -> bool:
+    """True neu o la thieu ngam: chuoi nam trong gia_tri_ngam (sau khi cat khoang trang)
+    hoac danh sach rong."""
+    if isinstance(gia_tri, str):
+        return gia_tri.strip() in gia_tri_ngam
+    return isinstance(gia_tri, (list, tuple)) and len(gia_tri) == 0
 
-        Tham so:
-            khoa_dinh_danh: cac cot cung xac dinh mot ban ghi (vi du ["ma_imdb"]).
-            giu: giu ban ghi dau tien ("first") hay cuoi cung ("last") trong nhom trung.
 
-        Ngoai le:
-            LoiCauHinh: khi khoa_dinh_danh rong hoac giu khong hop le.
-        """
-        if not khoa_dinh_danh:
-            raise LoiCauHinh("khoa_dinh_danh khong duoc rong")
-        if giu not in self.CACH_GIU_HOP_LE:
-            raise LoiCauHinh(f"giu phai la mot trong {self.CACH_GIU_HOP_LE}, nhan duoc {giu!r}")
-        self._khoa_dinh_danh = list(khoa_dinh_danh)
-        self._giu = giu
+def _mat_na_thieu(cot: pd.Series, gia_tri_ngam: tuple[str, ...]) -> pd.Series:
+    """Mat na True o moi o thieu: NaN that hoac thieu ngam (chuoi rong, `\\N`, danh sach rong)."""
+    return cot.isna() | cot.map(lambda x: _la_thieu_ngam(x, gia_tri_ngam)).astype(bool)
 
-    @property
-    def khoa_dinh_danh(self) -> list[str]:
-        """Danh sach cot dinh danh (ban sao, sua ben ngoai khong anh huong buoc nay)."""
-        return list(self._khoa_dinh_danh)
 
-    def ap_dung(self, df: pd.DataFrame) -> pd.DataFrame:
-        """Bo ban ghi trung theo cac cot dinh danh.
+def _la_so(gia_tri: object) -> bool:
+    """True neu gia_tri la so (int/float, khong tinh bool)."""
+    return isinstance(gia_tri, (int, float, np.integer, np.floating)) and not isinstance(
+        gia_tri, (bool, np.bool_))
 
-        Tham so:
-            df: bang du lieu can bo trung.
 
-        Tra ve:
-            Bang moi, chi giu mot ban ghi trong moi nhom trung; dong co khoa thieu
-            duoc giu nguyen. Chi so dong duoc danh lai tu 0.
+def _khac_nhau(truoc: object, sau: object) -> bool:
+    """So sanh hai o, coi hai o thieu la bang nhau va so sanh duoc ca danh sach."""
+    if isinstance(truoc, list) or isinstance(sau, list):
+        return truoc != sau
+    if pd.isna(truoc) and pd.isna(sau):
+        return False
+    return bool(truoc != sau)
 
-        Ngoai le:
-            ThieuCotError: khi mot cot dinh danh khong co trong df.
-        """
-        cot_thieu = [c for c in self._khoa_dinh_danh if c not in df.columns]
-        if cot_thieu:
-            raise ThieuCotError(f"{type(self).__name__} thieu cot bat buoc: {cot_thieu}")
-        co_du_khoa = df[self._khoa_dinh_danh].notna().all(axis=1)
-        la_ban_sao = df.duplicated(subset=self._khoa_dinh_danh, keep=self._giu)
-        return df[~(la_ban_sao & co_du_khoa)].reset_index(drop=True)
-
-    def __repr__(self) -> str:
-        """Ten lop kem cau hinh, dung khi ghi nhat ky."""
-        return f"BuocBoTrung(khoa_dinh_danh={self._khoa_dinh_danh!r}, giu={self._giu!r})"
-
-    
-class BuocEpKieu(BuocLamSach):
-    """Chuyen dung kieu du lieu cho cac cot so, ngay va kiem tra dinh dang gio HH:MM."""
-
-    MAU_GIO_HOP_LE = re.compile(r"^([01]\d|2[0-3]):[0-5]\d$")
-
-    def __init__(
-        self,
-        cot_so_nguyen: list[str] | None = None,
-        cot_so_thuc: list[str] | None = None,
-        cot_ngay: list[str] | None = None,
-        cot_gio: list[str] | None = None,
-    ) -> None:
-        """Khoi tao buoc ep kieu voi danh sach cot theo tung nhom kieu.
-
-        Tham so:
-            cot_so_nguyen: cac cot ep sang kieu so nguyen cho phep thieu (Int64).
-            cot_so_thuc: cac cot ep sang kieu so thuc (float64).
-            cot_ngay: cac cot ep sang kieu ngay gio (datetime64[ns]).
-            cot_gio: cac cot gio phat song can kiem tra dinh dang HH:MM (00:00 - 23:59).
-        """
-        self._cot_so_nguyen = list(cot_so_nguyen or [])
-        self._cot_so_thuc = list(cot_so_thuc or [])
-        self._cot_ngay = list(cot_ngay or [])
-        self._cot_gio = list(cot_gio or [])
-        self.so_o_loi_kieu: dict[str, int] = {}
-
-    @property
-    def tat_ca_cot(self) -> list[str]:
-        """Danh sach toan bo cac cot duoc cau hinh ep kieu."""
-        return (
-            self._cot_so_nguyen
-            + self._cot_so_thuc
-            + self._cot_ngay
-            + self._cot_gio
-        )
-
-    def ap_dung(self, df: pd.DataFrame) -> pd.DataFrame:
-        """Ap dung ep kieu len bang du lieu; gia tri khong hop le chuyen thanh NaN/NaT.
-
-        Tham so:
-            df: bang du lieu dau vao.
-
-        Tra ve:
-            Bang moi voi cac cot da duoc ep dung kieu.
-
-        Ngoai le:
-            ThieuCotError: khi bang thieu cot da khai bao trong cau hinh ep kieu.
-        """
-        cot_thieu = [c for c in self.tat_ca_cot if c not in df.columns]
-        if cot_thieu:
-            raise ThieuCotError(f"{type(self).__name__} thieu cot bat buoc: {cot_thieu}")
-
-        ket_qua = df.copy()
-        self.so_o_loi_kieu = {}
-
-        for cot in self._cot_so_nguyen:
-            truoc_thieu = int(ket_qua[cot].isna().sum())
-            so = pd.to_numeric(ket_qua[cot], errors="coerce")
-            # Gia tri le thap phan (vd 8.5) khong hop le voi so nguyen -> chuyen thanh NA
-            la_so_le = so.notna() & (so % 1 != 0)
-            so = so.mask(la_so_le)
-            ket_qua[cot] = so.astype("Int64")
-            self.so_o_loi_kieu[cot] = int(ket_qua[cot].isna().sum()) - truoc_thieu
-
-        for cot in self._cot_so_thuc:
-            truoc_thieu = int(ket_qua[cot].isna().sum())
-            ket_qua[cot] = pd.to_numeric(ket_qua[cot], errors="coerce").astype("float64")
-            self.so_o_loi_kieu[cot] = int(ket_qua[cot].isna().sum()) - truoc_thieu
-
-        for cot in self._cot_ngay:
-            truoc_thieu = int(ket_qua[cot].isna().sum())
-            ket_qua[cot] = pd.to_datetime(ket_qua[cot], errors="coerce")
-            self.so_o_loi_kieu[cot] = int(ket_qua[cot].isna().sum()) - truoc_thieu
-
-        for cot in self._cot_gio:
-            truoc_thieu = int(ket_qua[cot].isna().sum())
-            chuoi = ket_qua[cot].astype("string").str.strip()
-            hop_le = chuoi.str.match(self.MAU_GIO_HOP_LE, na=False)
-            ket_qua[cot] = chuoi.where(hop_le, other=pd.NA)
-            self.so_o_loi_kieu[cot] = int(ket_qua[cot].isna().sum()) - truoc_thieu
-
-        return ket_qua
-
-    def __repr__(self) -> str:
-        """Ten lop kem cau hinh cac nhom cot ep kieu."""
-        return (
-            f"BuocEpKieu(cot_so_nguyen={self._cot_so_nguyen!r}, "
-            f"cot_so_thuc={self._cot_so_thuc!r}, "
-            f"cot_ngay={self._cot_ngay!r}, "
-            f"cot_gio={self._cot_gio!r})"
-        )
