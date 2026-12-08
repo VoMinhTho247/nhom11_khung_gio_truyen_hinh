@@ -663,3 +663,106 @@ class BuocXuLyThieu(BuocLamSach):
                 f"cach_xu_ly={self._cach_xu_ly!r}, gia_tri_mac_dinh={self._gia_tri_mac_dinh!r}, "
                 f"tu_dien_thay_the={self._tu_dien_thay_the!r})")
 
+# ---------------------------------------------------------------- chuoi cac buoc
+class BoLamSach:
+    """Chuoi cac buoc lam sach, ap dung lan luot theo thu tu."""
+
+    # Thu tu co dinh: ep kieu truoc, roi chuan hoa, bo trung, cuoi cung moi xu ly thieu.
+    CAC_BUOC_THEO_THU_TU = (("ep_kieu", BuocEpKieu, True),
+                            ("chuan_hoa_danh_muc", BuocChuanHoaDanhMuc, False),
+                            ("bo_trung", BuocBoTrung, False),
+                            ("xu_ly_thieu", BuocXuLyThieu, True))
+
+    def __init__(self, buoc: list[BuocLamSach]) -> None:
+        """Khoi tao bo lam sach.
+
+        Tham so:
+            buoc: danh sach cac buoc, ap dung theo thu tu.
+
+        Ngoai le:
+            LoiCauHinh: khi danh sach rong hoac co phan tu khong phai BuocLamSach.
+        """
+        if not buoc:
+            raise LoiCauHinh("BoLamSach: phai co it nhat mot buoc lam sach")
+        for mot_buoc in buoc:
+            if not isinstance(mot_buoc, BuocLamSach):
+                raise LoiCauHinh(f"BoLamSach: moi phan tu phai la BuocLamSach, "
+                                 f"nhan duoc {type(mot_buoc).__name__!r}")
+        self._buoc = list(buoc)
+
+    @classmethod
+    def tu_cau_hinh(cls, cau_hinh: CauHinh) -> "BoLamSach":
+        """Dung bo lam sach tu muc `lam_sach` trong cau_hinh.yaml.
+
+        Tham so:
+            cau_hinh: doi tuong CauHinh da kiem tra.
+
+        Tra ve:
+            BoLamSach gom cac buoc duoc khai bao, theo thu tu co dinh cua CAC_BUOC_THEO_THU_TU.
+
+        Ngoai le:
+            LoiCauHinh: khi mot muc khong phai tu dien, thieu tham so, thua tham so,
+                hoac khong khai bao buoc nao.
+        """
+        muc = cau_hinh.lam_sach
+        gia_tri_ngam = tuple(muc.get("gia_tri_thieu_ngam", ()))
+        cac_buoc = []
+        for ten, lop, can_gia_tri_ngam in cls.CAC_BUOC_THEO_THU_TU:
+            if ten not in muc:
+                continue
+            if not isinstance(muc[ten], dict):
+                raise LoiCauHinh(f"lam_sach.{ten} phai la tu dien tham so")
+            tham_so = dict(muc[ten])
+            if can_gia_tri_ngam:
+                tham_so.setdefault("gia_tri_ngam", gia_tri_ngam)
+            try:
+                cac_buoc.append(lop(**tham_so))
+            except TypeError as loi:
+                raise LoiCauHinh(f"lam_sach.{ten}: tham so khong hop le ({loi})") from loi
+        return cls(cac_buoc)
+
+    @property
+    def buoc(self) -> list[BuocLamSach]:
+        """Tra ve ban sao danh sach cac buoc."""
+        return list(self._buoc)
+
+    def ap_dung(self, df: pd.DataFrame) -> pd.DataFrame:
+        """Ap dung lan luot cac buoc va ghi nhat ky so dong vao/ra cua tung buoc.
+
+        Tham so:
+            df: bang du lieu dau vao; khong bi sua truc tiep.
+
+        Tra ve:
+            Bang moi da qua moi buoc.
+
+        Ngoai le:
+            ThieuCotError: khi mot buoc can cot ma bang khong co.
+        """
+        ket_qua = df.copy()
+        for mot_buoc in self._buoc:
+            so_dong_vao = len(ket_qua)
+            ket_qua = mot_buoc.ap_dung(ket_qua)
+            NHAT_KY.info("%r: vao=%d ra=%d bi_loai=%d", mot_buoc, so_dong_vao, len(ket_qua),
+                         so_dong_vao - len(ket_qua))
+        return ket_qua
+
+    def dong_van_de(self, df: pd.DataFrame) -> dict[str, list]:
+        """Cho biet dong nao (theo nhan chi muc) bi tung buoc danh dau la co van de.
+
+        Tham so:
+            df: bang can kiem tra, thuong la bang truoc khi lam sach; khong bi sua.
+
+        Tra ve:
+            Tu dien ten khoa thong ke -> danh sach nhan chi muc cac dong co van de.
+
+        Ngoai le:
+            ThieuCotError: khi mot buoc can cot ma bang khong co.
+        """
+        return {b.KHOA_THONG_KE: b.dong_van_de(df) for b in self._buoc}
+
+    def __len__(self) -> int:
+        return len(self._buoc)
+
+    def __repr__(self) -> str:
+        return f"{type(self).__name__}(buoc={self._buoc!r})"
+
