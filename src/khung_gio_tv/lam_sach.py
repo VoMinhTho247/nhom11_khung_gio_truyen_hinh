@@ -58,3 +58,54 @@ def _khac_nhau(truoc: object, sau: object) -> bool:
         return False
     return bool(truoc != sau)
 
+# ---------------------------------------------------------------- lop truu tuong
+class BuocLamSach(ABC):
+    """Mot buoc lam sach: nhan mot bang, tra ve bang moi, va tu dem so van de con trong bang."""
+
+    KHOA_THONG_KE: str = ""   # khoa trong thong_ke_lam_sach ma buoc nay dong gop
+
+    @abstractmethod
+    def ap_dung(self, df: pd.DataFrame) -> pd.DataFrame:
+        """Ap dung buoc lam sach len mot bang.
+
+        Tham so:
+            df: bang du lieu dau vao; khong bi sua truc tiep.
+
+        Tra ve:
+            Bang moi da qua buoc lam sach.
+
+        Ngoai le:
+            ThieuCotError: khi bang thieu mot hay nhieu cot ma buoc nay can.
+        """
+
+    @abstractmethod
+    def dem_van_de(self, df: pd.DataFrame) -> int:
+        """Dem so o (hoac so dong) trong bang ma buoc nay se xu ly.
+
+        Tham so:
+            df: bang can dem; khong bi sua.
+
+        Tra ve:
+            So nguyen khong am. Bang da sach thi tra ve 0.
+
+        Ngoai le:
+            ThieuCotError: khi bang thieu mot hay nhieu cot ma buoc nay can.
+        """
+
+    @abstractmethod
+    def dong_van_de(self, df: pd.DataFrame) -> list:
+        """Liet ke nhan chi muc (index) cac dong ma buoc nay se xu ly.
+
+        Tham so:
+            df: bang can kiem tra; khong bi sua.
+
+        Tra ve:
+            Danh sach nhan chi muc cua cac dong co van de (rong neu bang da sach).
+
+        Ngoai le:
+            ThieuCotError: khi bang thieu mot hay nhieu cot ma buoc nay can.
+        """
+
+    def __repr__(self) -> str:
+        return f"{type(self).__name__}()"
+
