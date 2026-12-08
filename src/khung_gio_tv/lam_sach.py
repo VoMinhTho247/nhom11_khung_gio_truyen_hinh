@@ -766,3 +766,43 @@ class BoLamSach:
     def __repr__(self) -> str:
         return f"{type(self).__name__}(buoc={self._buoc!r})"
 
+# ---------------------------------------------------------------- thong ke
+class ThongKeLamSach:
+    """Doi chieu bang truoc va sau lam sach: moi buoc cua BoLamSach tu dem phan no xu ly."""
+
+    def __init__(self, bo_lam_sach: BoLamSach) -> None:
+        """Khoi tao bo thong ke (quan he chua: dung cac buoc cua bo_lam_sach de dem).
+
+        Tham so:
+            bo_lam_sach: bo lam sach da duoc dung de tao bang `sau`.
+        """
+        self._bo_lam_sach = bo_lam_sach
+
+    @property
+    def bo_lam_sach(self) -> BoLamSach:
+        """Tra ve bo lam sach dang dung de dem."""
+        return self._bo_lam_sach
+
+    def so_sanh(self, truoc: pd.DataFrame, sau: pd.DataFrame) -> dict[str, int]:
+        """Dem so o/dong da duoc xu ly giua bang truoc va bang sau.
+
+        Tham so:
+            truoc: bang truoc khi lam sach.
+            sau: bang sau khi lam sach.
+
+        Tra ve:
+            Tu dien dung bon khoa KHOA_THONG_KE, moi khoa la mot so nguyen khong am:
+            so van de o `truoc` tru so van de con lai o `sau`.
+
+        Ngoai le:
+            ThieuCotError: khi truoc hoac sau thieu mot cot ma mot buoc can.
+        """
+        ket_qua = dict.fromkeys(KHOA_THONG_KE, 0)
+        for mot_buoc in self._bo_lam_sach.buoc:
+            khac = mot_buoc.dem_van_de(truoc) - mot_buoc.dem_van_de(sau)
+            ket_qua[mot_buoc.KHOA_THONG_KE] += max(0, int(khac))
+        return ket_qua
+
+    def __repr__(self) -> str:
+        return f"{type(self).__name__}({self._bo_lam_sach!r})"
+
