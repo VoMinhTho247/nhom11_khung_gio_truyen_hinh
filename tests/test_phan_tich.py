@@ -4,7 +4,7 @@ import pytest
 from khung_gio_tv.cau_hinh import CauHinh
 from khung_gio_tv.lop_co_so import ThieuCotError
 from khung_gio_tv.phan_tich import (ChiSoVuotTroi, loc_pham_vi, tao_cac_bang, tong_hop,
-                                    trung_vi_co_trong_so)
+                                    tra_loi_cau_hoi, trung_vi_co_trong_so)
 
 
 def test_phan_du_dieu_chinh_tinh_tay():
@@ -90,3 +90,18 @@ def test_tao_cac_bang_vuot_troi_tinh_tay():
     assert pd.isna(diem.loc["Monday", "ty_le_con_lai_pct"])
     assert set(bang) >= {"thong_ke_theo_khung", "thong_ke_theo_loai_mang",
                          "thong_ke_theo_the_loai", "vuot_troi_theo_khung"}
+
+
+def test_tra_loi_cau_hoi_khoa_va_bang_khong_bi_sua():
+    df = _tao_bang_mau()
+    truoc = df.copy(deep=True)
+    ket_qua = tra_loi_cau_hoi(df, CauHinh.mac_dinh())
+    assert ket_qua["so_series_phan_tich"] == 30 and ket_qua["so_khung_du_dieu_kien"] == 2
+    assert ket_qua["khung_diem_tot_nhat"]["thu"] in ("Sunday", "Monday")
+    assert ket_qua["moc_chung_diem"] == pytest.approx(7.0)
+    pd.testing.assert_frame_equal(df, truoc)
+
+
+def test_tra_loi_cau_hoi_khong_khung_nao_du_series():
+    ket_qua = tra_loi_cau_hoi(_tao_bang_mau().iloc[[0, 1, 20, 21]], CauHinh.mac_dinh())
+    assert ket_qua["khung_diem_tot_nhat"] is None and ket_qua["so_khung_du_dieu_kien"] == 0
