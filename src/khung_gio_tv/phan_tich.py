@@ -251,3 +251,61 @@ def _chuan_bi(df: pd.DataFrame, cau_hinh: CauHinh | None):
             da_loc[cot] = None
     khung = _them_khung_gio(da_loc, tham_so["do_rong_nhom_gio"])
     return da_loc, khung, tham_so, nhat_ky
+
+
+# ---------------------------------------------------------------- ham cong khai
+def tong_hop(df: pd.DataFrame, theo: list[str]) -> pd.DataFrame:
+    """Tong hop so lieu theo cac cot duoc chi dinh.
+
+    Tham so:
+        df: bang du lieu da lam sach.
+        theo: danh sach ten cot dung de nhom.
+
+    Tra ve:
+        Bang moi, moi dong la mot nhom, kem so series, trung vi, Q1, Q3 cua diem IMDb va
+        trung vi so phieu.
+
+    Ngoai le:
+        ThieuCotError: khi mot ten cot trong `theo` hoac cot diem_imdb, so_phieu khong co.
+    """
+    _kiem_tra_cot(df, [*theo, "diem_imdb", "so_phieu"])
+    cot = [*theo, "so_series", "diem_trung_vi", "diem_q1", "diem_q3", "so_phieu_trung_vi"]
+    if df.empty:
+        return pd.DataFrame(columns=cot)
+    df = df.assign(diem_imdb=pd.to_numeric(df["diem_imdb"], errors="coerce"),
+                   so_phieu=pd.to_numeric(df["so_phieu"], errors="coerce"))
+    nhom = df.groupby(theo, dropna=False)
+    ket_qua = pd.DataFrame({
+        "so_series": nhom.size(),
+        "diem_trung_vi": nhom["diem_imdb"].median(),
+        "diem_q1": nhom["diem_imdb"].quantile(0.25),
+        "diem_q3": nhom["diem_imdb"].quantile(0.75),
+        "so_phieu_trung_vi": nhom["so_phieu"].median(),
+    })
+    return ket_qua.reset_index()[cot]
+
+
+def tao_cac_bang(df: pd.DataFrame, cau_hinh: CauHinh | None = None) -> dict[str, pd.DataFrame]:
+    """Tao cac bang ket qua de chay.py ghi vao ket_qua/bang.
+
+    Tham so:
+        df: bang da lam sach.
+        cau_hinh: CauHinh; neu None thi doc cau_hinh.yaml mac dinh.
+
+    Tra ve:
+        Tu dien ten bang -> DataFrame: thong_ke_theo_khung, thong_ke_theo_loai_mang,
+        thong_ke_theo_the_loai, vuot_troi_theo_khung, loc_pham_vi.
+
+    Ngoai le:
+        ThieuCotError: khi bang thieu cot can thiet.
+    """
+    series, khung, tham_so, nhat_ky = _chuan_bi(df, cau_hinh)
+    the_loai = _tach_the_loai(series).merge(
+        series[["ma_tvmaze", "diem_imdb", "so_phieu"]], on="ma_tvmaze")
+    return {
+        "thong_ke_theo_khung": tong_hop(khung, ["thu", "nhom_gio"]),
+        "thong_ke_theo_loai_mang": tong_hop(series, ["loai_mang"]),
+        "thong_ke_theo_the_loai": tong_hop(the_loai, ["the_loai"]),
+        "vuot_troi_theo_khung": _bang_khung(series, khung, tham_so),
+        "loc_pham_vi": pd.DataFrame({"buoc": list(nhat_ky), "so_dong": list(nhat_ky.values())}),
+    }
