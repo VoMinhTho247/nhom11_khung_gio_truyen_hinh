@@ -7,6 +7,7 @@ Cac giai doan: nap, lam-sach, phan-tich, bieu-do, tat-ca. Chay tu thu muc goc cu
 """
 import argparse
 import importlib
+import inspect
 import json
 import logging
 import platform
@@ -94,8 +95,8 @@ class DieuPhoi:
         lam_sach = self._lay_ham("lam_sach", "lam_sach")
         thong_ke_lam_sach = self._lay_ham("lam_sach", "thong_ke_lam_sach")
         truoc = self._bang_dau_vao("thu_muc_trung_gian", TEN_TEP_DA_GHEP, "nap")
-        sau = lam_sach(truoc)
-        thong_ke = thong_ke_lam_sach(truoc, sau)
+        sau = self._goi(lam_sach, truoc)
+        thong_ke = self._goi(thong_ke_lam_sach, truoc, sau)
         self.nhat_ky.info("lam sach: %d -> %d dong; thong ke %s", len(truoc), len(sau), thong_ke)
         self.tom_tat["so_dong_sach"] = len(sau)
         self.tom_tat["thong_ke_lam_sach"] = thong_ke
@@ -105,20 +106,32 @@ class DieuPhoi:
     def _giai_doan_phan_tich(self) -> None:
         tra_loi_cau_hoi = self._lay_ham("phan_tich", "tra_loi_cau_hoi")
         sach = self._bang_dau_vao("thu_muc_da_xu_ly", TEN_TEP_DA_SACH, "lam-sach")
-        ket_qua = tra_loi_cau_hoi(sach)
+        tao_cac_bang = self._lay_ham("phan_tich", "tao_cac_bang")
+        ket_qua = self._goi(tra_loi_cau_hoi, sach)
         self.nhat_ky.info("phan tich: cac khoa ket qua %s", list(ket_qua))
         self.tom_tat["ket_qua"] = ket_qua
+        thu_muc_bang = self.cau_hinh.duong_dan("thu_muc_bang")
+        thu_muc_bang.mkdir(parents=True, exist_ok=True)
+        for ten, bang in self._goi(tao_cac_bang, sach).items():
+            bang.to_csv(thu_muc_bang / f"{ten}.csv", index=False, encoding="utf-8")
+            self.nhat_ky.info("bang %s: %d dong", ten, len(bang))
 
     def _giai_doan_bieu_do(self) -> None:
         ve_bieu_do = self._lay_ham("bieu_do", "ve_bieu_do")
         sach = self._bang_dau_vao("thu_muc_da_xu_ly", TEN_TEP_DA_SACH, "lam-sach")
         thu_muc_hinh = self.cau_hinh.duong_dan("thu_muc_hinh")
         thu_muc_hinh.mkdir(parents=True, exist_ok=True)
-        cac_hinh = ve_bieu_do(sach, thu_muc_hinh)
+        cac_hinh = self._goi(ve_bieu_do, sach, thu_muc_hinh)
         self.nhat_ky.info("bieu do: %d hinh", len(cac_hinh))
         self.tom_tat["hinh"] = [Path(h).as_posix() for h in cac_hinh]
 
     # ------------------------------------------------------------ ham ho tro
+    def _goi(self, ham, *doi_so):
+        """Goi ham; truyen them cau_hinh=... chi khi ham khai bao tham so ten cau_hinh."""
+        if "cau_hinh" in inspect.signature(ham).parameters:
+            return ham(*doi_so, cau_hinh=self.cau_hinh)
+        return ham(*doi_so)
+
     @staticmethod
     def _lay_ham(ten_mo_dun: str, ten_ham: str):
         """Lay ham cong khai tu mot mo-dun; bao loi ro rang neu thanh vien chua viet xong."""

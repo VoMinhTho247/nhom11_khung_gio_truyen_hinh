@@ -1,4 +1,5 @@
 """Doc cau_hinh.yaml, kiem tra gia tri va cap cho cac lop khac."""
+import copy
 from pathlib import Path, PurePosixPath, PureWindowsPath
 
 import yaml
@@ -7,6 +8,7 @@ from .lop_co_so import LoiCauHinh
 
 MUC_NHAT_KY_HOP_LE = ("DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL")
 DPI_TOI_THIEU = 150
+TEP_CAU_HINH_MAC_DINH = Path(__file__).resolve().parents[2] / "cau_hinh.yaml"
 
 # Cac khoa duong_dan bat buoc phai co trong cau_hinh.yaml.
 KHOA_DUONG_DAN = (
@@ -36,6 +38,11 @@ class CauHinh:
             raise LoiCauHinh(f"{tep}: noi dung phai la cac muc 'khoa: gia tri'")
         return cls(du_lieu)
 
+    @classmethod
+    def mac_dinh(cls) -> "CauHinh":
+        """Doc cau_hinh.yaml o thu muc goc kho, dung cho ham cong khai chi nhan mot bang."""
+        return cls.tu_tep(TEP_CAU_HINH_MAC_DINH)
+
     # ---------------------------------------------------------------- lay gia tri
     def _lay(self, *khoa):
         """Lay mot gia tri long nhau, bao LoiCauHinh ghi ro khoa nao thieu."""
@@ -45,6 +52,13 @@ class CauHinh:
                 raise LoiCauHinh(f"cau_hinh.yaml thieu khoa: {'.'.join(khoa)}")
             hien_tai = hien_tai[ten]
         return hien_tai
+
+    def muc(self, ten: str) -> dict:
+        """Ban sao mot muc cap cao cua yaml (vi du 'lam_sach'), de thanh vien khac tu doc."""
+        gia_tri = self._lay(ten)
+        if not isinstance(gia_tri, dict):
+            raise LoiCauHinh(f"cau_hinh.yaml: muc {ten} phai la cac dong 'khoa: gia tri'")
+        return copy.deepcopy(gia_tri)
 
     def duong_dan(self, ten: str) -> Path:
         """Duong dan tuong doi (tu thu muc goc kho) cua mot muc trong 'duong_dan'."""
@@ -88,7 +102,7 @@ class CauHinh:
 
     @property
     def pham_vi_nam(self) -> tuple[int, int]:
-        """Khoang nam cong chieu hop le: (nho nhat, lon nhat)."""
+        """Khoang nam cong chieu can phan tich: (nho nhat, lon nhat). Lam sach khong cat nam."""
         nho, lon = self._lay("phan_tich", "pham_vi_nam")
         return nho, lon
 
@@ -104,6 +118,45 @@ class CauHinh:
     @property
     def loai_show(self) -> str:
         return self._lay("phan_tich", "loai_show")
+
+    @property
+    def do_rong_nhom_gio(self) -> int:
+        """Do rong moi nhom gio phat, tinh bang gio (1 den 24)."""
+        return self._lay("phan_tich", "do_rong_nhom_gio")
+
+    @property
+    def so_show_toi_thieu(self) -> int:
+        """So series toi thieu de mot khung (thu, nhom_gio) duoc ket luan."""
+        return self._lay("phan_tich", "so_show_toi_thieu")
+
+    @property
+    def nguong_nhom_nho(self) -> int:
+        """Nhom (the loai x loai mang) it hon so nay thi lui ve muc tong quat hon."""
+        return self._lay("phan_tich", "nguong_nhom_nho")
+
+    @property
+    def so_khung_hien_thi(self) -> int:
+        """So khung gio hien thi tren cac bieu do xep hang."""
+        return self._lay("bieu_do", "so_khung_hien_thi")
+
+    @property
+    def cau_hinh_phan_tich(self) -> dict:
+        """Cac tham so phan tich da kiem tra, de phan_tich.py dung thay vi tu doc yaml."""
+        return {
+            "quoc_gia_mang": self.quoc_gia_mang,
+            "loai_show": self.loai_show,
+            "pham_vi_nam": self.pham_vi_nam,
+            "do_rong_nhom_gio": self.do_rong_nhom_gio,
+            "so_show_toi_thieu": self.so_show_toi_thieu,
+            "nguong_nhom_nho": self.nguong_nhom_nho,
+            "nguong_so_phieu": self.nguong_so_phieu,
+            "seed": self.seed,
+        }
+
+    @property
+    def lam_sach(self) -> dict:
+        """Quy tac lam sach (muc lam_sach trong yaml), do lam_sach.py su dung."""
+        return self.muc("lam_sach")
 
     @property
     def dpi(self) -> int:
@@ -135,6 +188,13 @@ class CauHinh:
         self._kiem_tra_so_nguyen("phan_tich.nguong_so_phieu", self.nguong_so_phieu, toi_thieu=0)
         self._kiem_tra_so_nguyen("nap.kich_thuoc_khoi", self.kich_thuoc_khoi, toi_thieu=1)
         self._kiem_tra_so_nguyen("bieu_do.dpi", self.dpi, toi_thieu=DPI_TOI_THIEU)
+        self._kiem_tra_so_nguyen("phan_tich.so_show_toi_thieu", self.so_show_toi_thieu, toi_thieu=1)
+        self._kiem_tra_so_nguyen("phan_tich.nguong_nhom_nho", self.nguong_nhom_nho, toi_thieu=1)
+        self._kiem_tra_so_nguyen("bieu_do.so_khung_hien_thi", self.so_khung_hien_thi, toi_thieu=1)
+        self._kiem_tra_so_nguyen("phan_tich.do_rong_nhom_gio", self.do_rong_nhom_gio, toi_thieu=1)
+        if self.do_rong_nhom_gio > 24:
+            raise LoiCauHinh(
+                f"phan_tich.do_rong_nhom_gio phai tu 1 den 24, dang la {self.do_rong_nhom_gio}")
 
         loai = self._lay("nap", "loai_tieu_de")
         if (not isinstance(loai, list) or not loai

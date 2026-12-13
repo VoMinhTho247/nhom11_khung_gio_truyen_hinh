@@ -1,0 +1,1 @@
+[{"id": 4, "name": "Delta", "type": "Scripted", "language": "English", "genres": ["Drama"], "status": "Ended", "runtime": 60, "premiered": "2010-01-01", "ended": null, "schedule": {"time": "20:00", "days": ["Monday"]}, "rating": {"average": 8.0}, "network": {"name": "Khong Co Mang", "country": {"name": "Canada"}}, "externals": {"imdb": "tt9999999"}}]
