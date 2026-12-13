@@ -138,3 +138,11 @@ def test_phan_du_theo_the_loai_nhom_du_lon_tinh_tay():
     phan_du = tinh_phan_du_theo_the_loai(series, "diem_imdb", nguong_nhom_nho=2)
     assert list(phan_du) == pytest.approx([-1.5, -0.5, 0.5, 1.5])
     assert list(phan_du.index) == [1, 2, 3, 4]
+
+
+def test_phan_du_theo_the_loai_nhom_nho_lui_ve_loai_mang():
+    """Drama/Cable co 2 series (7, 9) -> trung vi 8. Comedy/Cable chi co 1 series (5) < nguong 2
+    nen lui ve trung vi loai mang Cable = trung vi(7, 9, 5) = 7, phan du = 5 - 7 = -2."""
+    series = _series_mau(["Cable"] * 3, [["Drama"], ["Drama"], ["Comedy"]], [7.0, 9.0, 5.0])
+    phan_du = tinh_phan_du_theo_the_loai(series, "diem_imdb", nguong_nhom_nho=2)
+    assert list(phan_du) == pytest.approx([-1.0, 1.0, -2.0])
