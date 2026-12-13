@@ -309,3 +309,40 @@ def tao_cac_bang(df: pd.DataFrame, cau_hinh: CauHinh | None = None) -> dict[str,
         "vuot_troi_theo_khung": _bang_khung(series, khung, tham_so),
         "loc_pham_vi": pd.DataFrame({"buoc": list(nhat_ky), "so_dong": list(nhat_ky.values())}),
     }
+
+
+def tra_loi_cau_hoi(df: pd.DataFrame, cau_hinh: CauHinh | None = None) -> dict:
+    """Tra loi cau hoi: khung ngay-gio nao co series scripted an khach nhat.
+
+    Tham so:
+        df: bang da lam sach.
+        cau_hinh: CauHinh; neu None thi doc cau_hinh.yaml mac dinh.
+
+    Tra ve:
+        Tu dien: so_series_phan_tich, so_khung_du_dieu_kien, moc_chung_diem, khung_diem_tot_nhat,
+        khung_so_phieu_tot_nhat (moi khung la dict thu, nhom_gio, vuot_troi_dieu_chinh, so_series;
+        None neu khong co khung nao du so series).
+
+    Ngoai le:
+        ThieuCotError: khi bang thieu cot can thiet.
+    """
+    series, khung, tham_so, _ = _chuan_bi(df, cau_hinh)
+    bang = _bang_khung(series, khung, tham_so)
+
+    def tot_nhat(chi_so: str) -> dict | None:
+        phan = bang[bang["chi_so"] == chi_so]
+        if phan.empty:
+            return None
+        dong = phan.sort_values(["vuot_troi_dieu_chinh", "so_series"], ascending=False).iloc[0]
+        return {"thu": str(dong["thu"]), "nhom_gio": int(dong["nhom_gio"]),
+                "vuot_troi_dieu_chinh": round(float(dong["vuot_troi_dieu_chinh"]), 4),
+                "so_series": int(dong["so_series"])}
+
+    return {
+        "so_series_phan_tich": int(len(series)),
+        "so_khung_du_dieu_kien": int(len(bang[bang["chi_so"] == CHI_SO[0]])),
+        "moc_chung_diem": round(ChiSoVuotTroi.trung_vi(series["diem_imdb"]), 4)
+        if len(series) else None,
+        "khung_diem_tot_nhat": tot_nhat("diem_imdb"),
+        "khung_so_phieu_tot_nhat": tot_nhat("log_so_phieu"),
+    }
