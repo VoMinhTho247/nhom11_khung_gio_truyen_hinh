@@ -31,7 +31,10 @@ nap:
   kich_thuoc_khoi: 500000                     # so dong moi khoi khi doc tep lon
 
 phan_tich:
-  pham_vi_nam: [1950, 2026]                   # nam cong chieu hop le [nho nhat, lon nhat]
+  pham_vi_nam: [2000, 2025]                   # khoang nam cong chieu can phan tich [nho nhat, lon nhat]
+  do_rong_nhom_gio: 1                         # do rong moi nhom gio phat (gio), tu 1 den 24
+  so_show_toi_thieu: 15                       # khung (thu, nhom_gio) can it nhat tung nay series
+  nguong_nhom_nho: 5                          # nhom (the loai x loai mang) nho hon thi lui ve nhom lon hon
   nguong_so_phieu: 100                        # tu muc nay tro len moi coi la diem dang tin
   quoc_gia_mang: United States                # chi phan tich cac mang cua nuoc nay
   loai_show: Scripted                         # chi phan tich cac show co kich ban
@@ -58,6 +61,7 @@ lam_sach:
 
 bieu_do:
   dpi: 150                                    # de bai yeu cau tu 150 tro len
+  so_khung_hien_thi: 8                        # so khung gio hien thi tren bieu do xep hang
 
 ngau_nhien:
   seed: 42
@@ -96,11 +100,3 @@ doi_ten_cot:
     tconst: ma_imdb
     averageRating: diem_imdb
     numVotes: so_phieu
-
-phan_tich:
-  nam_toi_thieu: 2000
-  nam_toi_da: 2025
-  ranh_gioi_nhom_gio: {sang: "06:00", chieu: "12:00", toi: "18:00"}
-  so_show_toi_thieu_moi_khung: 15
-  nguong_nhom_nho: 5
-  cot_nhom_doi_chieu: ["the_loai_chinh", "loai_mang"]

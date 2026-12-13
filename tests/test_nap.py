@@ -204,3 +204,41 @@ def test_cau_hinh_duong_dan_tuyet_doi(tmp_path):
     tep.write_text(yaml.safe_dump(du_lieu), encoding="utf-8")
     with pytest.raises(LoiCauHinh):
         CauHinh.tu_tep(tep)
+
+
+def test_cau_hinh_tham_so_phan_tich():
+    cau_hinh = CauHinh.tu_tep(CAU_HINH_YAML)
+    tham_so = cau_hinh.cau_hinh_phan_tich
+    assert tham_so["pham_vi_nam"] == (2000, 2025)
+    assert tham_so["do_rong_nhom_gio"] == 1
+    assert tham_so["so_show_toi_thieu"] >= 1 and tham_so["nguong_nhom_nho"] >= 1
+    assert cau_hinh.so_khung_hien_thi >= 1
+
+
+def test_cau_hinh_mac_dinh_va_muc():
+    cau_hinh = CauHinh.mac_dinh()
+    muc = cau_hinh.muc("lam_sach")
+    muc.clear()  # sua ban sao khong duoc anh huong cau hinh
+    assert cau_hinh.muc("lam_sach")
+    with pytest.raises(LoiCauHinh, match="khong_co"):
+        cau_hinh.muc("khong_co")
+
+
+@pytest.mark.parametrize("khoa, gia_tri", [("do_rong_nhom_gio", 0), ("do_rong_nhom_gio", 25),
+                                          ("so_show_toi_thieu", 0), ("nguong_nhom_nho", "5")])
+def test_cau_hinh_phan_tich_sai_gia_tri(tmp_path, khoa, gia_tri):
+    du_lieu = yaml.safe_load(CAU_HINH_YAML.read_text(encoding="utf-8"))
+    du_lieu["phan_tich"][khoa] = gia_tri
+    tep = tmp_path / "sai.yaml"
+    tep.write_text(yaml.safe_dump(du_lieu), encoding="utf-8")
+    with pytest.raises(LoiCauHinh, match=khoa):
+        CauHinh.tu_tep(tep)
+
+
+def test_cau_hinh_thieu_khoa_phan_tich(tmp_path):
+    du_lieu = yaml.safe_load(CAU_HINH_YAML.read_text(encoding="utf-8"))
+    del du_lieu["phan_tich"]["so_show_toi_thieu"]
+    tep = tmp_path / "hong.yaml"
+    tep.write_text(yaml.safe_dump(du_lieu), encoding="utf-8")
+    with pytest.raises(LoiCauHinh, match="so_show_toi_thieu"):
+        CauHinh.tu_tep(tep)
