@@ -3,7 +3,8 @@ import pytest
 
 from khung_gio_tv.cau_hinh import CauHinh
 from khung_gio_tv.lop_co_so import ThieuCotError
-from khung_gio_tv.phan_tich import ChiSoVuotTroi, loc_pham_vi, trung_vi_co_trong_so
+from khung_gio_tv.phan_tich import (ChiSoVuotTroi, loc_pham_vi, tao_cac_bang, tong_hop,
+                                    trung_vi_co_trong_so)
 
 
 def test_phan_du_dieu_chinh_tinh_tay():
@@ -60,3 +61,32 @@ def test_loc_pham_vi_nhat_ky_tinh_tay():
 def test_loc_pham_vi_thieu_cot():
     with pytest.raises(ThieuCotError):
         loc_pham_vi(_tao_bang_mau().drop(columns="loai_mang"), CauHinh.mac_dinh())
+
+
+def test_tong_hop_tinh_tay():
+    df = pd.DataFrame({"loai_mang": ["A", "A", "B"], "diem_imdb": [6.0, 8.0, 7.0],
+                       "so_phieu": [100, 300, 50]})
+    bang = tong_hop(df, ["loai_mang"]).set_index("loai_mang")
+    assert bang.loc["A", "so_series"] == 2 and bang.loc["A", "diem_trung_vi"] == 7.0
+    assert bang.loc["A", "so_phieu_trung_vi"] == 200
+
+
+def test_tong_hop_bien():
+    df = pd.DataFrame({"loai_mang": ["A"], "diem_imdb": [None], "so_phieu": [None]})
+    assert pd.isna(tong_hop(df, ["loai_mang"]).loc[0, "diem_trung_vi"])
+    assert tong_hop(df.iloc[0:0], ["loai_mang"]).empty
+    with pytest.raises(ThieuCotError):
+        tong_hop(df, ["khong_co"])
+
+
+def test_tao_cac_bang_vuot_troi_tinh_tay():
+    bang = tao_cac_bang(_tao_bang_mau(), CauHinh.mac_dinh())
+    vt = bang["vuot_troi_theo_khung"]
+    diem = vt[vt["chi_so"] == "diem_imdb"].set_index("thu")
+    assert diem.loc["Sunday", "vuot_troi_tho"] == pytest.approx(1.0)
+    assert diem.loc["Sunday", "vuot_troi_dieu_chinh"] == pytest.approx(0.0)
+    assert diem.loc["Sunday", "ty_le_con_lai_pct"] == pytest.approx(0.0)
+    assert diem.loc["Monday", "vuot_troi_tho"] == pytest.approx(-1.0)
+    assert pd.isna(diem.loc["Monday", "ty_le_con_lai_pct"])
+    assert set(bang) >= {"thong_ke_theo_khung", "thong_ke_theo_loai_mang",
+                         "thong_ke_theo_the_loai", "vuot_troi_theo_khung"}
