@@ -152,3 +152,102 @@ def loc_pham_vi(df: pd.DataFrame, cau_hinh: CauHinh | None = None) -> tuple[pd.D
         mat_na &= dieu_kien.fillna(False).astype(bool)
         nhat_ky[ten] = int(mat_na.sum())
     return df[mat_na].copy(), nhat_ky
+
+
+def _tach_the_loai(df: pd.DataFrame) -> pd.DataFrame:
+    """Moi (series, the loai) mot dong, trong so 1/k. TVmaze uu tien, IMDb du phong."""
+    dong = []
+    for ma, tvmaze, imdb in zip(df["ma_tvmaze"], df["the_loai_tvmaze"], df["the_loai_imdb"]):
+        cac = _thanh_danh_sach(tvmaze) or _thanh_danh_sach(imdb) or [THE_LOAI_KHONG_RO]
+        cac = sorted(set(cac))
+        dong.extend((ma, the_loai, 1.0 / len(cac)) for the_loai in cac)
+    return pd.DataFrame(dong, columns=["ma_tvmaze", "the_loai", "trong_so"])
+
+
+def _them_chi_so(df: pd.DataFrame) -> pd.DataFrame:
+    """Them cot log_so_phieu (log tu nhien cua so phieu)."""
+    ket_qua = df.copy()
+    ket_qua["log_so_phieu"] = np.log(ket_qua["so_phieu"].astype(float))
+    return ket_qua
+
+
+def tinh_phan_du_theo_the_loai(series: pd.DataFrame, cot_gia_tri: str,
+                               nguong_nhom_nho: int) -> pd.Series:
+    """Phan du cua tung series so voi trung vi nhom (the loai x loai mang), co trong so.
+
+    Tham so:
+        series: moi dong mot series (ma_tvmaze duy nhat), co cot the loai va loai_mang.
+        cot_gia_tri: cot can tinh.
+        nguong_nhom_nho: nhom it series hon nguong thi lui ve loai mang, roi moc chung.
+
+    Tra ve:
+        Series phan du, chi muc theo ma_tvmaze.
+
+    Ngoai le:
+        ThieuCotError: khi thieu cot can thiet.
+    """
+    _kiem_tra_cot(series, ["ma_tvmaze", "loai_mang", cot_gia_tri])
+    gia_tri = series.set_index("ma_tvmaze")[cot_gia_tri]
+    loai_mang = series.set_index("ma_tvmaze")["loai_mang"]
+    moc_chung = ChiSoVuotTroi.trung_vi(gia_tri)
+    trung_vi_mang = gia_tri.groupby(loai_mang).median()
+    theo_the_loai = _tach_the_loai(series)
+    theo_the_loai["gia_tri"] = theo_the_loai["ma_tvmaze"].map(gia_tri)
+    theo_the_loai["loai_mang"] = theo_the_loai["ma_tvmaze"].map(loai_mang)
+    chuan = {}
+    for khoa, nhom in theo_the_loai.groupby(["the_loai", "loai_mang"]):
+        if nhom["ma_tvmaze"].nunique() >= nguong_nhom_nho:
+            chuan[khoa] = trung_vi_co_trong_so(nhom["gia_tri"], nhom["trong_so"])
+        else:
+            chuan[khoa] = trung_vi_mang.get(khoa[1], moc_chung)
+    theo_the_loai["chuan"] = [chuan[(t, m)] for t, m in
+                              zip(theo_the_loai["the_loai"], theo_the_loai["loai_mang"])]
+    theo_the_loai["chuan_nhan_trong_so"] = theo_the_loai["chuan"] * theo_the_loai["trong_so"]
+    chuan_series = theo_the_loai.groupby("ma_tvmaze")["chuan_nhan_trong_so"].sum()
+    return gia_tri - chuan_series.reindex(gia_tri.index)
+
+
+def _them_khung_gio(df: pd.DataFrame, do_rong: int) -> pd.DataFrame:
+    """Moi (series, thu, nhom_gio) mot dong; mot series chi tinh mot lan o moi khung."""
+    gio = df["gio_phat"].map(lambda x: int(str(x).split(":")[0]))
+    khung = df.assign(nhom_gio=(gio // do_rong) * do_rong,
+                      thu=df["cac_ngay_phat"].map(_thanh_danh_sach))
+    khung = khung.explode("thu").dropna(subset=["thu"])
+    return khung.drop_duplicates(["ma_tvmaze", "thu", "nhom_gio"]).reset_index(drop=True)
+
+
+def _bang_khung(series: pd.DataFrame, khung: pd.DataFrame, tham_so: dict) -> pd.DataFrame:
+    """Bang vuot troi tho / dieu chinh / ty le con lai cho tung khung va tung chi so."""
+    dong = []
+    for chi_so in CHI_SO:
+        moc_chung = ChiSoVuotTroi.trung_vi(series[chi_so])
+        phan_du = tinh_phan_du_theo_the_loai(series, chi_so, tham_so["nguong_nhom_nho"])
+        khung_chi_so = khung.assign(phan_du=khung["ma_tvmaze"].map(phan_du))
+        for (thu, gio), nhom in khung_chi_so.groupby(["thu", "nhom_gio"]):
+            if len(nhom) < tham_so["so_show_toi_thieu"]:
+                continue
+            tho = ChiSoVuotTroi.trung_vi(nhom[chi_so]) - moc_chung
+            dieu_chinh = ChiSoVuotTroi.trung_vi(nhom["phan_du"])
+            dong.append({"thu": thu, "nhom_gio": int(gio), "chi_so": chi_so,
+                         "so_series": int(len(nhom)), "moc_chung": moc_chung,
+                         "vuot_troi_tho": tho, "vuot_troi_dieu_chinh": dieu_chinh,
+                         "ty_le_con_lai_pct": dieu_chinh / tho * 100 if tho > 0 else np.nan})
+    cot = ["thu", "nhom_gio", "chi_so", "so_series", "moc_chung", "vuot_troi_tho",
+           "vuot_troi_dieu_chinh", "ty_le_con_lai_pct"]
+    bang = pd.DataFrame(dong, columns=cot)
+    bang["_thu"] = bang["thu"].map(THU_TRONG_TUAN.index)
+    return bang.sort_values(["chi_so", "_thu", "nhom_gio"]).drop(columns="_thu").reset_index(
+        drop=True)
+
+
+def _chuan_bi(df: pd.DataFrame, cau_hinh: CauHinh | None):
+    """Loc, them chi so va khung gio. Tra ve (series, khung, tham_so, nhat_ky_loc)."""
+    cau_hinh = cau_hinh or CauHinh.mac_dinh()
+    tham_so = cau_hinh.cau_hinh_phan_tich
+    da_loc, nhat_ky = loc_pham_vi(df, cau_hinh)
+    da_loc = _them_chi_so(da_loc.drop_duplicates("ma_tvmaze"))
+    for cot in ("the_loai_tvmaze", "the_loai_imdb"):
+        if cot not in da_loc.columns:
+            da_loc[cot] = None
+    khung = _them_khung_gio(da_loc, tham_so["do_rong_nhom_gio"])
+    return da_loc, khung, tham_so, nhat_ky
