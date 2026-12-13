@@ -1,7 +1,9 @@
 import pandas as pd
 import pytest
 
-from khung_gio_tv.phan_tich import ChiSoVuotTroi, trung_vi_co_trong_so
+from khung_gio_tv.cau_hinh import CauHinh
+from khung_gio_tv.lop_co_so import ThieuCotError
+from khung_gio_tv.phan_tich import ChiSoVuotTroi, loc_pham_vi, trung_vi_co_trong_so
 
 
 def test_phan_du_dieu_chinh_tinh_tay():
@@ -46,3 +48,15 @@ def test_trung_vi_co_trong_so_bien():
     assert pd.isna(trung_vi_co_trong_so([], []))
     with pytest.raises(ValueError):
         trung_vi_co_trong_so([1, 2], [1])
+
+
+def test_loc_pham_vi_nhat_ky_tinh_tay():
+    da_loc, nhat_ky = loc_pham_vi(_tao_bang_mau(), CauHinh.mac_dinh())
+    assert len(da_loc) == 30
+    assert nhat_ky["ban_dau"] == 33 and nhat_ky["mang_dung_quoc_gia"] == 32
+    assert nhat_ky["dung_loai_show"] == 31 and nhat_ky["co_diem_imdb"] == 30
+
+
+def test_loc_pham_vi_thieu_cot():
+    with pytest.raises(ThieuCotError):
+        loc_pham_vi(_tao_bang_mau().drop(columns="loai_mang"), CauHinh.mac_dinh())
