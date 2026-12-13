@@ -1,7 +1,18 @@
 """Phan tich khung ngay-gio phat song: tinh muc vuot troi cua diem so."""
 
+import json
+
 import numpy as np
 import pandas as pd
+
+from .cau_hinh import CauHinh
+from .lop_co_so import ThieuCotError
+
+THU_TRONG_TUAN = ("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday")
+CHI_SO = ("diem_imdb", "log_so_phieu")
+COT_CAN_CHO_LOC = ("quoc_gia_mang", "loai_show", "ngay_cong_chieu", "diem_imdb", "so_phieu",
+                   "gio_phat", "cac_ngay_phat", "loai_mang", "ma_tvmaze")
+THE_LOAI_KHONG_RO = "Unknown"
 
 
 class ChiSoVuotTroi:
@@ -54,3 +65,54 @@ class ChiSoVuotTroi:
             so_phim_nhom >= self.nguong_nhom_nho, trung_vi_nhom, moc_chung
         )
         return df[cot_gia_tri] - chuan_ap_dung
+
+
+# ---------------------------------------------------------------- ham tien ich
+def _kiem_tra_cot(df: pd.DataFrame, cac_cot) -> None:
+    """Bao ThieuCotError neu bang thieu cot nao trong cac_cot."""
+    thieu = [cot for cot in cac_cot if cot not in df.columns]
+    if thieu:
+        raise ThieuCotError(f"Bang thieu cot bat buoc: {', '.join(thieu)}")
+
+
+def _thanh_danh_sach(gia_tri: object) -> list[str]:
+    """Doi gia tri o (list, mang, chuoi json hoac chuoi 'a,b') thanh danh sach chuoi."""
+    if isinstance(gia_tri, str):
+        try:
+            gia_tri = json.loads(gia_tri)
+        except ValueError:
+            gia_tri = gia_tri.split(",")
+    if isinstance(gia_tri, (list, tuple, np.ndarray)):
+        return [str(x).strip() for x in gia_tri if str(x).strip() not in ("", "\\N", "nan")]
+    return []
+
+
+def trung_vi_co_trong_so(gia_tri, trong_so) -> float:
+    """Tinh trung vi co trong so.
+
+    Tham so:
+        gia_tri: day gia tri so.
+        trong_so: day trong so duong, cung do dai.
+
+    Tra ve:
+        Trung vi co trong so; neu tong trong so dung bang mot nua tai mot gia tri thi lay
+        trung binh gia tri do voi gia tri ke tiep. NaN neu khong co gia tri.
+
+    Ngoai le:
+        ValueError: khi hai day khac do dai.
+    """
+    gia_tri = np.asarray(gia_tri, dtype=float)
+    trong_so = np.asarray(trong_so, dtype=float)
+    if len(gia_tri) != len(trong_so):
+        raise ValueError("gia_tri va trong_so phai cung do dai")
+    giu = ~np.isnan(gia_tri) & (trong_so > 0)
+    if not giu.any():
+        return float("nan")
+    gia_tri, trong_so = gia_tri[giu], trong_so[giu]
+    thu_tu = np.argsort(gia_tri, kind="stable")
+    gia_tri, tich_luy = gia_tri[thu_tu], np.cumsum(trong_so[thu_tu])
+    nua = tich_luy[-1] / 2
+    vi_tri = int(np.argmax(tich_luy >= nua - 1e-12))
+    if np.isclose(tich_luy[vi_tri], nua) and vi_tri + 1 < len(gia_tri):
+        return float((gia_tri[vi_tri] + gia_tri[vi_tri + 1]) / 2)
+    return float(gia_tri[vi_tri])
