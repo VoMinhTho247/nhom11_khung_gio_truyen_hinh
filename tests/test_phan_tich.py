@@ -124,3 +124,17 @@ def test_them_khung_gio_nhom_hai_gio_va_bo_trung():
     khung = _them_khung_gio(df, do_rong=2)
     assert len(khung) == 2
     assert dict(zip(khung["ma_tvmaze"], khung["nhom_gio"])) == {1: 20, 2: 22}
+
+
+def _series_mau(loai_mang, the_loai, diem):
+    return pd.DataFrame({"ma_tvmaze": range(1, len(diem) + 1), "loai_mang": loai_mang,
+                         "the_loai_tvmaze": the_loai, "the_loai_imdb": None,
+                         "diem_imdb": diem})
+
+
+def test_phan_du_theo_the_loai_nhom_du_lon_tinh_tay():
+    """4 series Drama/Cable diem 7, 8, 9, 10: trung vi nhom 8.5, phan du -1.5, -0.5, 0.5, 1.5."""
+    series = _series_mau(["Cable"] * 4, [["Drama"]] * 4, [7.0, 8.0, 9.0, 10.0])
+    phan_du = tinh_phan_du_theo_the_loai(series, "diem_imdb", nguong_nhom_nho=2)
+    assert list(phan_du) == pytest.approx([-1.5, -0.5, 0.5, 1.5])
+    assert list(phan_du.index) == [1, 2, 3, 4]
