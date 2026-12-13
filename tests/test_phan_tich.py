@@ -3,8 +3,9 @@ import pytest
 
 from khung_gio_tv.cau_hinh import CauHinh
 from khung_gio_tv.lop_co_so import ThieuCotError
-from khung_gio_tv.phan_tich import (ChiSoVuotTroi, loc_pham_vi, tao_cac_bang, tong_hop,
-                                    tra_loi_cau_hoi, trung_vi_co_trong_so)
+from khung_gio_tv.phan_tich import (ChiSoVuotTroi, _them_khung_gio, loc_pham_vi, tao_cac_bang,
+                                    tinh_phan_du_theo_the_loai, tong_hop, tra_loi_cau_hoi,
+                                    trung_vi_co_trong_so)
 
 
 def test_phan_du_dieu_chinh_tinh_tay():
@@ -105,3 +106,21 @@ def test_tra_loi_cau_hoi_khoa_va_bang_khong_bi_sua():
 def test_tra_loi_cau_hoi_khong_khung_nao_du_series():
     ket_qua = tra_loi_cau_hoi(_tao_bang_mau().iloc[[0, 1, 20, 21]], CauHinh.mac_dinh())
     assert ket_qua["khung_diem_tot_nhat"] is None and ket_qua["so_khung_du_dieu_kien"] == 0
+
+
+def test_them_khung_gio_tinh_tay():
+    """Series 1 phat 21:30 Chu nhat va thu Hai, series 2 phat 22:00 Chu nhat."""
+    df = pd.DataFrame({"ma_tvmaze": [1, 2], "gio_phat": ["21:30", "22:00"],
+                       "cac_ngay_phat": [["Sunday", "Monday"], ["Sunday"]]})
+    khung = _them_khung_gio(df, do_rong=1)
+    cap = set(zip(khung["ma_tvmaze"], khung["thu"], khung["nhom_gio"]))
+    assert cap == {(1, "Sunday", 21), (1, "Monday", 21), (2, "Sunday", 22)}
+
+
+def test_them_khung_gio_nhom_hai_gio_va_bo_trung():
+    """Nhom rong 2 gio: 21:30 vao nhom 20, 22:00 vao nhom 22; ngay lap chi tinh mot lan."""
+    df = pd.DataFrame({"ma_tvmaze": [1, 2], "gio_phat": ["21:30", "22:00"],
+                       "cac_ngay_phat": [["Sunday", "Sunday"], ["Sunday"]]})
+    khung = _them_khung_gio(df, do_rong=2)
+    assert len(khung) == 2
+    assert dict(zip(khung["ma_tvmaze"], khung["nhom_gio"])) == {1: 20, 2: 22}
