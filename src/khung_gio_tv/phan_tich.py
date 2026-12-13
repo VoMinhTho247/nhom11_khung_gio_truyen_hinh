@@ -118,6 +118,47 @@ def trung_vi_co_trong_so(gia_tri, trong_so) -> float:
     return float(gia_tri[vi_tri])
 
 
+class BoLocPhamVi:
+    """Loc cac series thuoc pham vi phan tich theo cau_hinh.yaml."""
+
+    def __init__(self, cau_hinh: CauHinh | None = None) -> None:
+        """Doc tham so loc; neu cau_hinh la None thi doc cau_hinh.yaml mac dinh."""
+        self.tham_so = (cau_hinh or CauHinh.mac_dinh()).cau_hinh_phan_tich
+
+    def loc(self, df: pd.DataFrame) -> tuple[pd.DataFrame, dict]:
+        """Loc bang theo tung dieu kien pham vi.
+
+        Tham so:
+            df: bang da lam sach.
+
+        Tra ve:
+            (bang da loc, tu dien so dong con lai sau tung buoc loc).
+
+        Ngoai le:
+            ThieuCotError: khi bang thieu cot can cho viec loc.
+        """
+        tham_so = self.tham_so
+        _kiem_tra_cot(df, COT_CAN_CHO_LOC)
+        nam = pd.to_datetime(df["ngay_cong_chieu"], errors="coerce").dt.year
+        co_lich = df["gio_phat"].notna() & df["cac_ngay_phat"].map(
+            lambda x: len(_thanh_danh_sach(x)) > 0)
+        cac_buoc = [
+            ("mang_dung_quoc_gia", df["quoc_gia_mang"].eq(tham_so["quoc_gia_mang"])),
+            ("dung_loai_show", df["loai_show"].eq(tham_so["loai_show"])),
+            ("trong_pham_vi_nam", nam.between(*tham_so["pham_vi_nam"])),
+            ("co_diem_imdb", df["diem_imdb"].notna()),
+            ("du_so_phieu", df["so_phieu"] >= tham_so["nguong_so_phieu"]),
+            ("co_lich_phat", co_lich),
+            ("co_loai_mang", df["loai_mang"].notna()),
+        ]
+        mat_na = pd.Series(True, index=df.index)
+        nhat_ky = {"ban_dau": int(len(df))}
+        for ten, dieu_kien in cac_buoc:
+            mat_na &= dieu_kien.fillna(False).astype(bool)
+            nhat_ky[ten] = int(mat_na.sum())
+        return df[mat_na].copy(), nhat_ky
+
+
 def loc_pham_vi(df: pd.DataFrame, cau_hinh: CauHinh | None = None) -> tuple[pd.DataFrame, dict]:
     """Loc cac series thuoc pham vi phan tich theo cau_hinh.yaml.
 
@@ -131,27 +172,7 @@ def loc_pham_vi(df: pd.DataFrame, cau_hinh: CauHinh | None = None) -> tuple[pd.D
     Ngoai le:
         ThieuCotError: khi bang thieu cot can cho viec loc.
     """
-    cau_hinh = cau_hinh or CauHinh.mac_dinh()
-    tham_so = cau_hinh.cau_hinh_phan_tich
-    _kiem_tra_cot(df, COT_CAN_CHO_LOC)
-    nam = pd.to_datetime(df["ngay_cong_chieu"], errors="coerce").dt.year
-    co_lich = df["gio_phat"].notna() & df["cac_ngay_phat"].map(
-        lambda x: len(_thanh_danh_sach(x)) > 0)
-    cac_buoc = [
-        ("mang_dung_quoc_gia", df["quoc_gia_mang"].eq(tham_so["quoc_gia_mang"])),
-        ("dung_loai_show", df["loai_show"].eq(tham_so["loai_show"])),
-        ("trong_pham_vi_nam", nam.between(*tham_so["pham_vi_nam"])),
-        ("co_diem_imdb", df["diem_imdb"].notna()),
-        ("du_so_phieu", df["so_phieu"] >= tham_so["nguong_so_phieu"]),
-        ("co_lich_phat", co_lich),
-        ("co_loai_mang", df["loai_mang"].notna()),
-    ]
-    mat_na = pd.Series(True, index=df.index)
-    nhat_ky = {"ban_dau": int(len(df))}
-    for ten, dieu_kien in cac_buoc:
-        mat_na &= dieu_kien.fillna(False).astype(bool)
-        nhat_ky[ten] = int(mat_na.sum())
-    return df[mat_na].copy(), nhat_ky
+    return BoLocPhamVi(cau_hinh).loc(df)
 
 
 def _tach_the_loai(df: pd.DataFrame) -> pd.DataFrame:
